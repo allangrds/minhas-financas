@@ -37,7 +37,6 @@ export const deleteEntry = async (id: number) => run((db) => ops.deleteEntry(db,
 // o terceiro argumento das edições (o segundo é o id)
 type Edit<F> = F extends (db: Db, id: number, a: infer A, ...rest: never[]) => unknown ? A : never;
 export const updateEntry = async (id: number, i: Edit<typeof ops.updateEntry>) => run((db) => ops.updateEntry(db, id, i));
-export const setEntryEffective = async (id: number, effective: boolean) => run((db) => ops.setEntryEffective(db, id, effective));
 export const addCategory = async (type: "in" | "out", name: string) => run((db) => ops.addCategory(db, type, name));
 export const setCategoryEssential = async (id: number, essential: boolean) => run((db) => ops.setCategoryEssential(db, id, essential));
 export const renameCategory = async (id: number, name: string) => run((db) => ops.renameCategory(db, id, name));

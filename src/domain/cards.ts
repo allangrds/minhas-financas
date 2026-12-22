@@ -1,11 +1,10 @@
 import { isDate, monthIndex } from "./format";
 import type { Card, Item, Purchase } from "./types";
 
-/** Mês em que a fatura é paga. Compra no dia do fechamento ou depois vai para a fatura seguinte. */
-export function firstInvoice(card: Pick<Card, "closeDay" | "dueDay">, date: string): number | null {
+/** Mês em que a fatura fecha. Compra no dia do fechamento ou depois vai para a fatura seguinte. */
+export function firstInvoice(card: Pick<Card, "closeDay">, date: string): number | null {
   if (!isDate(date)) return null;
-  const day = Number(date.slice(8));
-  return monthIndex(date) + (day >= card.closeDay ? 1 : 0) + (card.dueDay <= card.closeDay ? 1 : 0);
+  return monthIndex(date) + (Number(date.slice(8)) >= card.closeDay ? 1 : 0);
 }
 
 /** Divide em centavos; o resto fica na primeira parcela. */

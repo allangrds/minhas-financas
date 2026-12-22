@@ -118,7 +118,7 @@ function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppDa
         </PanelHead>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="text-sm text-muted">Fatura que cai em {longMonth(month).toLowerCase()}</div>
+            <div className="text-sm text-muted">Fatura de {longMonth(month).toLowerCase()}</div>
             <div className={cx(numCls, "text-[36px] leading-tight max-md:text-[30px]")}>{money(total)}</div>
             <div className="text-sm text-muted">Parcelas deste mês em diante: {money(sumOf(mine.filter((x) => x.month >= month)))}</div>
           </div>

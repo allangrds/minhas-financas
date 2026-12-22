@@ -48,7 +48,6 @@ export const entrySchema = z.object({
   month,
   repeat: whole(1, 60, "Repita por 1 a 60 meses."),
   categoryId,
-  effective: z.boolean().optional(),
 }).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
 
 const DAYS = "Os dias de fechamento e vencimento vão de 1 a 31.";

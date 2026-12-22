@@ -46,10 +46,6 @@ describe("entrada ou saída", () => {
   it("mostra o erro de cada campo de uma vez", () => {
     expect(Object.keys(errors(entrySchema.safeParse({ name: "", amount: "", month: "", repeat: "", categoryId: undefined })))).toEqual(["name", "amount", "month", "repeat", "categoryId"]);
   });
-  it("leva a marca de efetivada quando o formulário tem o campo", () => {
-    expect(entrySchema.parse({ ...ok, effective: true })).toMatchObject({ effective: true });
-    expect(entrySchema.parse({ ...ok, effective: false })).toMatchObject({ effective: false });
-  });
 });
 
 describe("cartão", () => {

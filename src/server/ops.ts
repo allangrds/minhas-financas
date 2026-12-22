@@ -46,11 +46,11 @@ export function loadData(db: Db, me: number, today: string): AppData {
 }
 
 const MAX_REPEAT = 60;
-type EntryFields = { name: string; cents: number; month: string; categoryId: number; effective?: boolean };
-/** Valida os campos editáveis de um lançamento. Só saída pode ser efetivada. */
+type EntryFields = { name: string; cents: number; month: string; categoryId: number };
+/** Valida os campos editáveis de um lançamento. */
 const entryFields = (db: Db, type: Kind, i: EntryFields) => ({
   name: text(i.name, "o nome"), cents: cents(i.cents), month: month(i.month),
-  categoryId: categoryOk(db, i.categoryId, type), effective: type === "out" && i.effective === true,
+  categoryId: categoryOk(db, i.categoryId, type),
 });
 const entryOk = (db: Db, id: number) => {
   const entry = db.select().from(t.entries).where(eq(t.entries.id, id)).get();
@@ -63,17 +63,13 @@ export function addEntry(db: Db, i: EntryFields & { type: Kind; userId: number; 
   const times = int(i.repeat ?? 1, 1, MAX_REPEAT, `Repita por 1 a ${MAX_REPEAT} meses.`);
   const row = { ...entryFields(db, i.type, i), type: i.type, userId: userOk(db, i.userId) };
   const first = monthIndex(row.month);
-  // cada mês vira um lançamento próprio, que pode ser excluído sozinho; os meses seguintes começam planejados
-  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k), effective: k === 0 && row.effective }))).run();
+  // cada mês vira um lançamento próprio, que pode ser excluído sozinho
+  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k) }))).run();
 }
-/** Edita nome, valor, mês, categoria e a marca de efetivada. Tipo e responsável não mudam. */
+/** Edita nome, valor, mês e categoria. Tipo e responsável não mudam. */
 export function updateEntry(db: Db, id: number, i: EntryFields) {
   const entry = entryOk(db, id);
   db.update(t.entries).set(entryFields(db, entry.type, i)).where(eq(t.entries.id, id)).run();
-}
-export function setEntryEffective(db: Db, id: number, effective: boolean) {
-  check(entryOk(db, id).type === "out", "Só saídas podem ser marcadas como efetivadas.");
-  db.update(t.entries).set({ effective: effective === true }).where(eq(t.entries.id, id)).run();
 }
 export const deleteEntry = (db: Db, id: number) => void db.delete(t.entries).where(eq(t.entries.id, id)).run();
 
@@ -123,7 +119,7 @@ export function saveCard(db: Db, i: { id?: number; name: string; closeDay: numbe
     const cardId = db.insert(t.cards).values(values).returning({ id: t.cards.id }).get().id;
     if (i.initial) {
       // valor que já estava na fatura: uma compra à vista, datada para cair no mês escolhido
-      const offset = (values.dueDay <= values.closeDay ? 1 : 0) + (values.closeDay === 1 ? 1 : 0);
+      const offset = values.closeDay === 1 ? 1 : 0;
       const date = `${monthIso(monthIndex(month(i.initial.month)) - offset)}-01`;
       addPurchase(db, { cardId, name: "Valor já na fatura", cents: i.initial.cents, installments: 1, date, categoryId: addCategory(db, "out", "Outros"), userId: i.initial.userId });
     }
@@ -234,7 +230,7 @@ export function importExpenses(db: Db, raw: string, me: number): ImportReport {
         created.push(row.category);
       }
       if (row.kind === "entry") {
-        ids.entries.push(db.insert(t.entries).values({ type: "out", name: row.name, cents: row.cents, month: monthIso(row.month), categoryId, userId: row.userId, effective: true }).returning({ id: t.entries.id }).get().id);
+        ids.entries.push(db.insert(t.entries).values({ type: "out", name: row.name, cents: row.cents, month: monthIso(row.month), categoryId, userId: row.userId }).returning({ id: t.entries.id }).get().id);
         last = row.month;
       } else {
         ids.purchases.push(db.insert(t.purchases).values({ cardId: row.cardId, name: row.name, cents: row.cents, installments: row.installments, date: row.date, categoryId, userId: row.userId }).returning({ id: t.purchases.id }).get().id);

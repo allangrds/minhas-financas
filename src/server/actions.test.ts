@@ -52,7 +52,7 @@ describe("o responsável é quem está logado", () => {
     expect(load().categories.find((c) => c.id === id)!.name).toBe(name);
   });
 
-  it("sem sessão não edita nem marca como efetivada", async () => {
+  it("sem sessão não edita", async () => {
     const categoryId = category();
     ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId, userId: state.me });
     ops.saveCard(db, { name: "Nu", closeDay: 28, dueDay: 5 });
@@ -62,8 +62,7 @@ describe("o responsável é quem está logado", () => {
     const before = load();
     const [entry, purchase, move] = [before.entries[0].id, before.purchases[0].id, before.moves[0].id];
     state.me = 0;
-    await expect(actions.updateEntry(entry, { name: "X", cents: 5, month: "2026-12", categoryId, effective: true })).rejects.toThrow("sem sessão");
-    await expect(actions.setEntryEffective(entry, true)).rejects.toThrow("sem sessão");
+    await expect(actions.updateEntry(entry, { name: "X", cents: 5, month: "2026-12", categoryId })).rejects.toThrow("sem sessão");
     await expect(actions.updatePurchase(purchase, { name: "X", cents: 5, installments: 1, date: "2026-12-10", categoryId })).rejects.toThrow("sem sessão");
     await expect(actions.updateGoal(goalId, { name: "X", target: 5, initial: 0, due: null })).rejects.toThrow("sem sessão");
     await expect(actions.updateMove(move, { cents: 5, month: "2026-12", withdraw: false })).rejects.toThrow("sem sessão");

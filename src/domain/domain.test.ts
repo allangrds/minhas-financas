@@ -4,7 +4,7 @@ import { linePath, niceScale } from "./chart";
 import { isDate, monthIndex, parseMoney, maskMoney } from "./format";
 import { goalInfo, savedByMonth } from "./goals";
 import { planImport } from "./import";
-import { balanceCount, categoryRanking, categoryUsage, drawnRange, effectiveSplit, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
+import { balanceCount, categoryRanking, categoryUsage, drawnRange, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
 import type { Item } from "./types";
 
 const m = (s: string) => monthIndex(s);
@@ -28,21 +28,28 @@ describe("dinheiro e datas", () => {
 
 describe("cartão", () => {
   const card = { id: 1, name: "Nu", closeDay: 28, dueDay: 5 };
-  it("compra antes do fechamento cai no vencimento seguinte", () => {
-    expect(firstInvoice(card, "2026-12-10")).toBe(m("2027-01"));
+  // Regra revista: a fatura leva o nome do mês em que FECHA (antes, o mês em que era paga).
+  it("compra antes do fechamento entra na fatura do próprio mês, mesmo vencendo no seguinte", () => {
+    expect(firstInvoice({ closeDay: 25 }, "2026-12-22")).toBe(m("2026-12"));
+    expect(firstInvoice(card, "2026-12-10")).toBe(m("2026-12"));
   });
-  it("compra no dia do fechamento vai para a fatura seguinte", () => {
-    expect(firstInvoice(card, "2026-12-28")).toBe(m("2027-02"));
+  it("compra no dia do fechamento ou depois vai para a fatura seguinte, virando o ano", () => {
+    expect(firstInvoice({ closeDay: 25 }, "2026-12-24")).toBe(m("2026-12"));
+    expect(firstInvoice({ closeDay: 25 }, "2026-12-25")).toBe(m("2027-01"));
+    expect(firstInvoice(card, "2026-12-28")).toBe(m("2027-01"));
   });
-  it("vencimento no mesmo mês do fechamento", () => {
-    expect(firstInvoice({ closeDay: 10, dueDay: 17 }, "2026-12-09")).toBe(m("2026-12"));
+  it("fechamento no dia 1 ou 31", () => {
+    expect(firstInvoice({ closeDay: 1 }, "2026-12-01")).toBe(m("2027-01"));
+    expect(firstInvoice({ closeDay: 31 }, "2026-12-30")).toBe(m("2026-12"));
+    expect(firstInvoice({ closeDay: 31 }, "2026-12-31")).toBe(m("2027-01"));
+    expect(firstInvoice({ closeDay: 31 }, "2028-02-29")).toBe(m("2028-02"));
   });
   it("divide sem perder centavos", () => {
     expect(split(10000, 3)).toEqual([3334, 3333, 3333]);
   });
   it("gera uma parcela por mês", () => {
     const list = parcels([card], [{ id: 7, cardId: 1, name: "TV", cents: 30000, installments: 3, date: "2026-12-01", categoryId: 2, userId: 1 }]);
-    expect(list.map((x) => x.month)).toEqual([m("2027-01"), m("2027-02"), m("2027-03")]);
+    expect(list.map((x) => x.month)).toEqual([m("2026-12"), m("2027-01"), m("2027-02")]);
   });
 });
 
@@ -277,7 +284,7 @@ describe("importação", () => {
     if ("fatal" in plan) throw new Error(plan.fatal);
     expect(plan.rows).toHaveLength(2);
     expect(plan.rows[0]).toMatchObject({ userId: 1, category: "Outros", cents: 18050 });
-    expect(plan.rows[1]).toMatchObject({ kind: "purchase", cardId: 3, firstMonth: m("2027-01") });
+    expect(plan.rows[1]).toMatchObject({ kind: "purchase", cardId: 3, firstMonth: m("2026-12") });
     expect(plan.errors).toHaveLength(3);
   });
   it("recusa arquivo quebrado", () => {
@@ -302,9 +309,9 @@ describe("uso das categorias", () => {
   const base = { today: "2026-12-22", me: 1, limitPct: 70, users: [], categories: [], cards: [], goals: [], moves: [] };
   it("conta lançamentos e compras; compra parcelada conta uma vez", () => {
     const entries = [
-      { id: 1, type: "out" as const, name: "Luz", cents: 100, month: m("2026-11"), categoryId: 1, userId: 1, effective: false },
-      { id: 2, type: "out" as const, name: "Luz", cents: 100, month: m("2026-12"), categoryId: 1, userId: 1, effective: false },
-      { id: 3, type: "in" as const, name: "Salário", cents: 100, month: m("2026-12"), categoryId: 5, userId: 1, effective: false },
+      { id: 1, type: "out" as const, name: "Luz", cents: 100, month: m("2026-11"), categoryId: 1, userId: 1 },
+      { id: 2, type: "out" as const, name: "Luz", cents: 100, month: m("2026-12"), categoryId: 1, userId: 1 },
+      { id: 3, type: "in" as const, name: "Salário", cents: 100, month: m("2026-12"), categoryId: 5, userId: 1 },
     ];
     const purchases = [{ id: 1, cardId: 1, name: "TV", cents: 1000, installments: 10, date: "2026-12-10", categoryId: 1, userId: 1 }];
     const usage = categoryUsage({ ...base, entries, purchases });
@@ -324,16 +331,3 @@ describe("totais por mês", () => {
     expect(monthTotals([], "in", [m("2026-12")])).toEqual([0]);
   });
 });
-
-describe("saídas efetivadas no mês", () => {
-  const out = (cents: number, effective: boolean | undefined, month = "2026-12"): Item => ({ ...income(month, cents), type: "out", effective });
-  it("sem saídas, nada efetivado nem pendente", () => {
-    expect(effectiveSplit([income("2026-12", 500)], m("2026-12"))).toEqual({ done: 0, pending: 0, pendingCount: 0 });
-  });
-  it("separa o efetivado do planejado; parcela de cartão conta como efetivada; outro mês fica fora", () => {
-    const parcel: Item = { ...out(30000, undefined), cardId: 1, purchaseId: 1 };
-    const items = [out(220000, true), out(21240, false), out(33970, false), parcel, out(99999, false, "2026-11"), income("2026-12", 1000)];
-    expect(effectiveSplit(items, m("2026-12"))).toEqual({ done: 250000, pending: 55210, pendingCount: 2 });
-  });
-});
-

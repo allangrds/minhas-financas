@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { LineChart } from "@/components/LineChart";
 import { useView } from "@/components/Shell";
 import { Sheet } from "@/components/Sheet";
 import { useWatch } from "react-hook-form";
-import { CategoryInput, FormError, MoneyInput, MonthInput, settle, SwitchInput, TextInput, useZodForm } from "@/components/form";
+import { CategoryInput, FormError, MoneyInput, MonthInput, settle, TextInput, useZodForm } from "@/components/form";
 import { btn, Chips, Confirm, cx, DeleteButton, ErrorText, fieldsRow, ItemRow, numCls, PanelHead, panelCls, Switch, tagCls, useAction } from "@/components/ui";
 import { isMonth, longMonth, maskMoney, money, monthIndex, monthIso, monthName, plural, shortMonth } from "@/domain/format";
 import { entrySchema } from "@/domain/forms";
-import { allItems, byPerson, effectiveSplit, filterByCategory, monthsFrom, monthTotals, splitByCard, sumOf } from "@/domain/stats";
+import { allItems, byPerson, filterByCategory, monthsFrom, monthTotals, splitByCard, sumOf } from "@/domain/stats";
 import type { AppData, Entry, Item, Kind, Purchase } from "@/domain/types";
-import { addEntry, deleteEntry, deletePurchase, setCategoryEssential, setEntryEffective, updateEntry } from "@/server/actions";
+import { addEntry, deleteEntry, deletePurchase, setCategoryEssential, updateEntry } from "@/server/actions";
 import { PurchaseForm } from "./Cards";
 import { ImportSection } from "./ImportSection";
 
@@ -34,7 +34,6 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
   const edit = (x: Item) => setSheet(x.entryId
     ? { kind: "edit", entry: data.entries.find((e) => e.id === x.entryId)! }
     : { kind: "purchase", purchase: data.purchases.find((p) => p.id === x.purchaseId)! });
-  const split = effectiveSplit(all, month);
   const editingCard = sheet?.kind === "purchase" ? data.cards.find((c) => c.id === sheet.purchase.cardId) : undefined;
 
   return (
@@ -44,17 +43,6 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
           sub={active === null ? plural(all.length, "lançamento", "lançamentos") : `${list.length} de ${plural(all.length, "lançamento", "lançamentos")}, filtrando por categoria. Total do mês: ${money(sumOf(all))}`}>
           <span className={cx(numCls, "text-[32px] leading-tight max-md:text-[28px]")}>{money(sumOf(list))}</span>
         </PanelHead>
-        {type === "out" && all.length > 0 && (
-          <dl className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Saídas do mês">
-            <div className="flex flex-col rounded-xl bg-brand-soft px-3.5 py-2 sm:min-h-10 sm:flex-row sm:items-center sm:gap-2 sm:py-0">
-              <dt className="text-[13px] text-muted sm:text-sm">Efetivado</dt><dd className="font-semibold">{money(split.done)}</dd>
-            </div>
-            <div className="flex flex-col rounded-xl border border-dashed border-line-strong px-3.5 py-2 sm:min-h-10 sm:flex-row sm:items-center sm:gap-2 sm:py-0">
-              <dt className="text-[13px] text-muted sm:text-sm">Falta efetivar</dt>
-              <dd className="font-semibold">{money(split.pending)}{split.pendingCount > 0 && <span className="ml-1.5 text-[13px] font-normal whitespace-nowrap text-muted max-sm:ml-0 max-sm:block">{plural(split.pendingCount, "saída", "saídas")}</span>}</dd>
-            </div>
-          </dl>
-        )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={cx(btn.primary, "max-md:hidden")} onClick={openNew}><Icon name="plus" />{newLabel}</button>
           {type === "out" && <button type="button" className={btn.base} onClick={() => setSheet({ kind: "import" })}><Icon name="upload" />Importar arquivo</button>}
@@ -142,7 +130,6 @@ function Row({ item, data, onEdit }: { item: Item; data: AppData; onEdit: (x: It
   const category = data.categories.find((c) => c.id === item.categoryId)?.name;
   const who = data.users.find((u) => u.id === item.userId)?.name;
   const parcel = item.cardId && item.installments! > 1 ? `parcela ${item.installment} de ${item.installments}` : null;
-  const planned = item.effective === false;
   const editLabel = item.entryId ? `Editar ${item.name}` : `Editar a compra ${item.name}`;
   const action = (
     <>
@@ -153,21 +140,9 @@ function Row({ item, data, onEdit }: { item: Item; data: AppData; onEdit: (x: It
         : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={item.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(item.purchaseId!))}><Icon name="trash" /></Confirm>}</span>
     </>
   );
-  // só saída lançada direto tem a marca; parcela de cartão já aconteceu
-  const checkLabel = planned ? `Marcar ${item.name} como efetivada` : `${item.name}: efetivada. Tocar para voltar a planejada`;
-  const lead = item.type === "out" && item.entryId ? (
-    <button type="button" aria-pressed={!planned} aria-label={checkLabel} title={checkLabel} disabled={pending}
-      onClick={() => run(() => setEntryEffective(item.entryId!, planned), () => notify(planned ? `${item.name} marcada como efetivada` : `${item.name} voltou a ser planejada`))}
-      className="group/check -ml-1.5 inline-flex min-h-10 min-w-10 flex-none items-center justify-center rounded-xl hover:bg-ink/6 disabled:opacity-60">
-      <span className="grid size-[26px] place-items-center rounded-full border-2 border-dashed border-line-strong text-transparent transition-colors group-aria-pressed/check:border-solid group-aria-pressed/check:border-brand group-aria-pressed/check:bg-brand group-aria-pressed/check:text-brand-ink">
-        <Icon name="check" className="size-4" />
-      </span>
-    </button>
-  ) : undefined;
   return (
-    <ItemRow name={item.name} value={money(item.cents)} valueClass={planned ? "text-muted" : undefined} action={action} lead={lead}
-      meta={<>{category && <span className={tagCls}>{category}</span>}<span>{who}</span>{parcel && <span>{parcel}</span>}
-        {planned && <span className="inline-flex min-h-[22px] items-center rounded-md border border-dashed border-line-strong px-2 text-xs font-semibold">Planejada</span>}</>}>
+    <ItemRow name={item.name} value={money(item.cents)} action={action}
+      meta={<>{category && <span className={tagCls}>{category}</span>}<span>{who}</span>{parcel && <span>{parcel}</span>}</>}>
       <ErrorText>{error}</ErrorText>
     </ItemRow>
   );
@@ -203,22 +178,16 @@ function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; e
   const categories = data.categories.filter((c) => c.type === type);
   const now = monthIndex(data.today);
   const form = useZodForm(entrySchema, entry
-    ? { name: entry.name, amount: maskMoney(String(entry.cents)), month: monthIso(entry.month), repeat: "1", categoryId: entry.categoryId, effective: entry.effective }
-    // saída de mês que já passou provavelmente já aconteceu
-    : { name: "", amount: "", month: monthIso(month), repeat: "1", categoryId: categories[0]?.id, effective: type === "out" && month < now });
-  const { control, handleSubmit, setValue, getFieldState, formState: { isSubmitting } } = form;
+    ? { name: entry.name, amount: maskMoney(String(entry.cents)), month: monthIso(entry.month), repeat: "1", categoryId: entry.categoryId }
+    : { name: "", amount: "", month: monthIso(month), repeat: "1", categoryId: categories[0]?.id });
+  const { control, handleSubmit, formState: { isSubmitting } } = form;
   const [when, repeat] = useWatch({ control, name: ["month", "repeat"] });
   const times = Number(repeat);
   const first = isMonth(when) ? monthIndex(when) : null;
   const noun = type === "in" ? "entrada" : "saída";
 
-  // ao lançar, a marca acompanha o mês escolhido até a pessoa mexer nela
-  useEffect(() => {
-    if (type === "out" && !entry && first !== null && !getFieldState("effective").isDirty) setValue("effective", first < now);
-  }, [type, entry, first, now, getFieldState, setValue]);
-
   const submit = handleSubmit((v) => settle(form, entry
-    ? updateEntry(entry.id, { name: v.name, cents: v.cents, month: v.month, categoryId: v.categoryId, effective: v.effective })
+    ? updateEntry(entry.id, { name: v.name, cents: v.cents, month: v.month, categoryId: v.categoryId })
     : addEntry({ type, ...v }), () => {
     const start = monthIndex(v.month);
     setMonth(start);
@@ -237,11 +206,10 @@ function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; e
         <MonthInput control={control} name="month" label="Mês" />
         {!entry && (
           <TextInput control={control} name="repeat" label="Repetir por quantos meses" inputMode="numeric" maxLength={2}
-            hint={first !== null && Number.isInteger(times) && times > 1 && times <= 60 ? `De ${shortMonth(first)} até ${shortMonth(first + times - 1)}, com o mesmo valor em cada mês. Só o primeiro leva a marca de efetivada.` : undefined} />
+            hint={first !== null && Number.isInteger(times) && times > 1 && times <= 60 ? `De ${shortMonth(first)} até ${shortMonth(first + times - 1)}, com o mesmo valor em cada mês.` : undefined} />
         )}
       </div>
       <CategoryInput control={control} name="categoryId" type={type} categories={data.categories} />
-      {type === "out" && <SwitchInput control={control} name="effective" label="Já foi efetivada" hint="Desligado, a saída fica como planejada até você marcar." text={["Sim", "Não"]} />}
       <FormError form={form} />
       <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : entry ? "Salvar alterações" : type === "in" ? "Lançar entrada" : "Lançar saída"}</button>
       {entry && <DeleteButton label={`Excluir ${noun}`} onDelete={() => deleteEntry(entry.id)} onDone={() => { notify(`${noun[0].toUpperCase()}${noun.slice(1)} excluída`); onDone(); }} />}

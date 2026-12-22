@@ -96,7 +96,7 @@ describe("operações", () => {
     ops.saveCard(db, { name: "Nu", closeDay: 28, dueDay: 5 });
     expect(() => ops.saveCard(db, { name: "nu", closeDay: 1, dueDay: 2 })).toThrow("Já existe");
     const cardId = load().cards[0].id;
-    expect(ops.addPurchase(db, { cardId, name: "TV", cents: 900, installments: 3, date: "2026-12-10", categoryId: outCategory(), userId: me })).toBe("2027-01");
+    expect(ops.addPurchase(db, { cardId, name: "TV", cents: 900, installments: 3, date: "2026-12-10", categoryId: outCategory(), userId: me })).toBe("2026-12");
     ops.deleteCard(db, cardId);
     expect(load().purchases).toEqual([]);
   });
@@ -121,42 +121,10 @@ describe("operações", () => {
   });
 });
 
-describe("saída efetivada", () => {
-  const out = () => ({ type: "out" as const, name: "Aluguel", cents: 220000, month: "2026-12", categoryId: outCategory(), userId: me });
-  it("nasce planejada, a menos que venha marcada", () => {
-    ops.addEntry(db, out());
-    ops.addEntry(db, { ...out(), effective: true });
-    expect(load().entries.map((e) => e.effective)).toEqual([false, true]);
-  });
-  it("ao repetir, só o primeiro mês leva a marca", () => {
-    ops.addEntry(db, { ...out(), month: "2026-12", repeat: 3, effective: true });
-    expect(load().entries.map((e) => [e.month, e.effective])).toEqual([[monthIndex("2026-12"), true], [monthIndex("2027-01"), false], [monthIndex("2027-02"), false]]);
-  });
-  it("entrada nunca fica marcada", () => {
-    const categoryId = load().categories.find((c) => c.type === "in")!.id;
-    ops.addEntry(db, { type: "in", name: "Salário", cents: 100, month: "2026-12", categoryId, userId: me, effective: true });
-    expect(load().entries[0].effective).toBe(false);
-  });
-  it("marca e desmarca uma saída", () => {
-    ops.addEntry(db, out());
-    const id = load().entries[0].id;
-    ops.setEntryEffective(db, id, true);
-    expect(load().entries[0].effective).toBe(true);
-    ops.setEntryEffective(db, id, false);
-    expect(load().entries[0].effective).toBe(false);
-  });
-  it("não marca entrada nem lançamento que não existe (ou já foi excluído)", () => {
-    const categoryId = load().categories.find((c) => c.type === "in")!.id;
-    ops.addEntry(db, { type: "in", name: "Salário", cents: 100, month: "2026-12", categoryId, userId: me });
-    expect(() => ops.setEntryEffective(db, load().entries[0].id, true)).toThrow("Só saídas");
-    ops.addEntry(db, out());
-    const id = load().entries[1].id;
-    ops.deleteEntry(db, id);
-    expect(() => ops.setEntryEffective(db, id, true)).toThrow("não encontrado");
-  });
-  it("importação grava as saídas já efetivadas", () => {
-    ops.importExpenses(db, JSON.stringify([{ nome: "Ração", valor: 95, mes: "2026-12", categoria: "Pets" }]), me);
-    expect(load().entries[0].effective).toBe(true);
+describe("saída lançada", () => {
+  it("não tem marca de efetivada: toda saída conta igual", () => {
+    ops.addEntry(db, { type: "out", name: "Aluguel", cents: 220000, month: "2026-12", categoryId: outCategory(), userId: me });
+    expect(load().entries[0]).not.toHaveProperty("effective");
   });
 });
 
@@ -167,13 +135,13 @@ describe("editar", () => {
     ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: other });
     const [cat2] = load().categories.filter((c) => c.type === "out").slice(1);
     const id = load().entries[0].id;
-    ops.updateEntry(db, id, { name: " Luz de janeiro ", cents: 21240, month: "2027-01", categoryId: cat2.id, effective: true });
-    expect(load().entries[0]).toMatchObject({ id, type: "out", name: "Luz de janeiro", cents: 21240, month: monthIndex("2027-01"), categoryId: cat2.id, effective: true, userId: other });
+    ops.updateEntry(db, id, { name: " Luz de janeiro ", cents: 21240, month: "2027-01", categoryId: cat2.id });
+    expect(load().entries[0]).toMatchObject({ id, type: "out", name: "Luz de janeiro", cents: 21240, month: monthIndex("2027-01"), categoryId: cat2.id, userId: other });
   });
   it("valida a edição como o lançamento novo, sem mudar nada se falhar", () => {
     ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: me });
     const before = load().entries[0];
-    const ok = { name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), effective: false };
+    const ok = { name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory() };
     expect(() => ops.updateEntry(db, before.id, { ...ok, cents: 0 })).toThrow("maior que zero");
     expect(() => ops.updateEntry(db, before.id, { ...ok, cents: -5 })).toThrow("maior que zero");
     expect(() => ops.updateEntry(db, before.id, { ...ok, name: " " })).toThrow("nome");
@@ -182,22 +150,17 @@ describe("editar", () => {
     expect(() => ops.updateEntry(db, 9999, ok)).toThrow("não encontrado");
     expect(load().entries[0]).toEqual(before);
   });
-  it("entrada editada continua sem a marca de efetivada", () => {
-    ops.addEntry(db, { type: "in", name: "Salário", cents: 100, month: "2026-12", categoryId: inCategory(), userId: me });
-    ops.updateEntry(db, load().entries[0].id, { name: "Salário", cents: 200, month: "2026-12", categoryId: inCategory(), effective: true });
-    expect(load().entries[0]).toMatchObject({ cents: 200, effective: false });
-  });
   it("edita uma compra e as parcelas se refazem; a soma das parcelas é o total", () => {
     ops.saveCard(db, { name: "Nu", closeDay: 28, dueDay: 5 });
     const cardId = load().cards[0].id;
     ops.addPurchase(db, { cardId, name: "TV", cents: 900, installments: 3, date: "2026-12-10", categoryId: outCategory(), userId: me });
     const id = load().purchases[0].id;
-    expect(ops.updatePurchase(db, id, { name: "TV 50", cents: 1000, installments: 3, date: "2026-12-29", categoryId: outCategory() })).toBe("2027-02");
+    expect(ops.updatePurchase(db, id, { name: "TV 50", cents: 1000, installments: 3, date: "2026-12-29", categoryId: outCategory() })).toBe("2027-01");
     const data = load();
     expect(data.purchases[0]).toMatchObject({ name: "TV 50", cents: 1000, installments: 3, date: "2026-12-29", userId: me });
     const list = parcels(data.cards, data.purchases);
     expect(list.map((x) => x.cents).reduce((a, b) => a + b)).toBe(1000);
-    expect(list.map((x) => x.month)).toEqual(["2027-02", "2027-03", "2027-04"].map(monthIndex));
+    expect(list.map((x) => x.month)).toEqual(["2027-01", "2027-02", "2027-03"].map(monthIndex));
   });
   it("valida a compra editada", () => {
     ops.saveCard(db, { name: "Nu", closeDay: 28, dueDay: 5 });
