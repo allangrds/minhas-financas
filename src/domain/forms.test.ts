@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sameName } from "./format";
 import {
-  cardSchema, categorySchema, entrySchema, goalDueSchema, goalSchema, importFileSchema, limitSchema, loginSchema, moveSchema, purchaseSchema,
+  cardSchema, categorySchema, entrySchema, goalDueSchema, goalSchema, importFileSchema, limitSchema, loginSchema, moveEditSchema, moveSchema, purchaseSchema,
 } from "./forms";
 
 const DEZ_26 = 2026 * 12 + 11;
@@ -45,6 +45,10 @@ describe("entrada ou saída", () => {
   });
   it("mostra o erro de cada campo de uma vez", () => {
     expect(Object.keys(errors(entrySchema.safeParse({ name: "", amount: "", month: "", repeat: "", categoryId: undefined })))).toEqual(["name", "amount", "month", "repeat", "categoryId"]);
+  });
+  it("leva a marca de efetivada quando o formulário tem o campo", () => {
+    expect(entrySchema.parse({ ...ok, effective: true })).toMatchObject({ effective: true });
+    expect(entrySchema.parse({ ...ok, effective: false })).toMatchObject({ effective: false });
   });
 });
 
@@ -98,6 +102,11 @@ describe("meta", () => {
     expect(goalDueSchema(DEZ_26).parse({ due: "" })).toEqual({ due: null });
     expect(errors(goalDueSchema(DEZ_26).safeParse({ due: "2025-12" }))).toEqual({ due: "Escolha uma data a partir deste mês." });
   });
+  it("ao editar, a data que a meta já tinha pode ficar, mesmo vencida", () => {
+    expect(goalSchema(DEZ_26, "2026-03").parse({ ...ok, due: "2026-03" }).due).toBe("2026-03");
+    expect(errors(goalSchema(DEZ_26, "2026-03").safeParse({ ...ok, due: "2026-04" }))).toEqual({ due: "Escolha uma data a partir deste mês." });
+    expect(goalSchema(DEZ_26, "2026-03").parse({ ...ok, due: "" }).due).toBeNull();
+  });
   it("nome até 60 letras e objetivo maior que zero", () => {
     expect(errors(goalSchema(DEZ_26).safeParse({ ...ok, name: "a".repeat(61), target: "0" }))).toEqual({
       name: "Informe o nome (até 60 caracteres).", target: "Informe um valor maior que zero.",
@@ -150,3 +159,13 @@ describe("arquivo de importação", () => {
     expect(errors(importFileSchema.safeParse({ name: "gastos.csv", size: 10 }))).toEqual({ name: "Escolha um arquivo .json." });
   });
 });
+
+describe("editar aporte ou retirada", () => {
+  it("leva o tipo junto e valida como o lançamento novo", () => {
+    expect(moveEditSchema(DEZ_26).parse({ amount: "50", month: "2026-12", withdraw: true })).toEqual({ cents: 5000, month: "2026-12", withdraw: true });
+    expect(errors(moveEditSchema(DEZ_26).safeParse({ amount: "0", month: "2027-01", withdraw: false }))).toEqual({
+      amount: "Informe um valor maior que zero.", month: "Lance apenas até o mês atual.",
+    });
+  });
+});
+

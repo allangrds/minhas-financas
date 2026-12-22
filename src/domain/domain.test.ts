@@ -4,7 +4,7 @@ import { linePath, niceScale } from "./chart";
 import { isDate, monthIndex, parseMoney, maskMoney } from "./format";
 import { goalInfo, savedByMonth } from "./goals";
 import { planImport } from "./import";
-import { balanceCount, categoryRanking, categoryUsage, drawnRange, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
+import { balanceCount, categoryRanking, categoryUsage, drawnRange, effectiveSplit, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
 import type { Item } from "./types";
 
 const m = (s: string) => monthIndex(s);
@@ -302,9 +302,9 @@ describe("uso das categorias", () => {
   const base = { today: "2026-12-22", me: 1, limitPct: 70, users: [], categories: [], cards: [], goals: [], moves: [] };
   it("conta lançamentos e compras; compra parcelada conta uma vez", () => {
     const entries = [
-      { id: 1, type: "out" as const, name: "Luz", cents: 100, month: m("2026-11"), categoryId: 1, userId: 1 },
-      { id: 2, type: "out" as const, name: "Luz", cents: 100, month: m("2026-12"), categoryId: 1, userId: 1 },
-      { id: 3, type: "in" as const, name: "Salário", cents: 100, month: m("2026-12"), categoryId: 5, userId: 1 },
+      { id: 1, type: "out" as const, name: "Luz", cents: 100, month: m("2026-11"), categoryId: 1, userId: 1, effective: false },
+      { id: 2, type: "out" as const, name: "Luz", cents: 100, month: m("2026-12"), categoryId: 1, userId: 1, effective: false },
+      { id: 3, type: "in" as const, name: "Salário", cents: 100, month: m("2026-12"), categoryId: 5, userId: 1, effective: false },
     ];
     const purchases = [{ id: 1, cardId: 1, name: "TV", cents: 1000, installments: 10, date: "2026-12-10", categoryId: 1, userId: 1 }];
     const usage = categoryUsage({ ...base, entries, purchases });
@@ -324,3 +324,16 @@ describe("totais por mês", () => {
     expect(monthTotals([], "in", [m("2026-12")])).toEqual([0]);
   });
 });
+
+describe("saídas efetivadas no mês", () => {
+  const out = (cents: number, effective: boolean | undefined, month = "2026-12"): Item => ({ ...income(month, cents), type: "out", effective });
+  it("sem saídas, nada efetivado nem pendente", () => {
+    expect(effectiveSplit([income("2026-12", 500)], m("2026-12"))).toEqual({ done: 0, pending: 0, pendingCount: 0 });
+  });
+  it("separa o efetivado do planejado; parcela de cartão conta como efetivada; outro mês fica fora", () => {
+    const parcel: Item = { ...out(30000, undefined), cardId: 1, purchaseId: 1 };
+    const items = [out(220000, true), out(21240, false), out(33970, false), parcel, out(99999, false, "2026-11"), income("2026-12", 1000)];
+    expect(effectiveSplit(items, m("2026-12"))).toEqual({ done: 250000, pending: 55210, pendingCount: 2 });
+  });
+});
+

@@ -34,6 +34,8 @@ export const entries = sqliteTable("entries", {
   month: text("month").notNull(),
   categoryId: categoryRef(),
   userId: userRef(),
+  // saída que já aconteceu; falso = planejada. Entradas ficam sempre falso.
+  effective: integer("effective", { mode: "boolean" }).notNull().default(false),
 }, (t) => [index("entries_month").on(t.month)]);
 
 export const cards = sqliteTable("cards", {

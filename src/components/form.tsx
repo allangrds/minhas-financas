@@ -6,7 +6,8 @@ import { useController, useForm, type Control, type DefaultValues, type FieldPat
 import type { z } from "zod";
 import type { Category, Kind } from "@/domain/types";
 import type { Result } from "@/server/actions";
-import { CategoryPicker, Field, MoneyField, MonthField } from "./ui";
+import { useId } from "react";
+import { CategoryPicker, Field, MoneyField, MonthField, Switch } from "./ui";
 
 /**
  * Valida ao sair de cada campo e, ao enviar, leva o foco ao primeiro campo com erro.
@@ -52,4 +53,19 @@ export function MonthInput<T extends FieldValues>({ control, name, label, option
 export function CategoryInput<T extends FieldValues>({ control, name, type, categories }: Bound<T> & { type: Kind; categories: Category[] }) {
   const { field, fieldState } = useController({ control, name });
   return <CategoryPicker type={type} categories={categories} ref={field.ref} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
+}
+
+/** Interruptor com título e explicação, numa caixa. */
+export function SwitchInput<T extends FieldValues>({ control, name, label, hint, text }: Bound<T> & { label: string; hint?: string; text: [string, string] }) {
+  const id = useId();
+  const { field } = useController({ control, name });
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2/50 px-3.5 py-2.5">
+      <span className="flex min-w-0 flex-col">
+        <span id={id} className="font-semibold">{label}</span>
+        {hint && <span className="text-[13px] text-muted">{hint}</span>}
+      </span>
+      <Switch checked={!!field.value} onChange={() => field.onChange(!field.value)} labelledBy={id} text={text} compact ref={field.ref} onBlur={field.onBlur} />
+    </div>
+  );
 }

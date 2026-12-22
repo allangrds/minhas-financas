@@ -8,15 +8,15 @@ import { InvoiceChart } from "@/components/InvoiceChart";
 import { LimitControl, useLimit } from "@/components/LimitControl";
 import { useView } from "@/components/Shell";
 import { Sheet } from "@/components/Sheet";
-import { btn, Confirm, cx, ErrorText, fieldsRow, Hint, ItemRow, Notice, numCls, PanelHead, panelCls, Segmented, tagCls, useAction } from "@/components/ui";
+import { btn, Confirm, cx, DeleteButton, ErrorText, fieldsRow, Hint, ItemRow, Notice, numCls, PanelHead, panelCls, Segmented, tagCls, useAction } from "@/components/ui";
 import { firstInvoice, parcels, split } from "@/domain/cards";
-import { isDate, longMonth, money, monthIndex, monthIso, parseMoney, plural } from "@/domain/format";
+import { isDate, longMonth, maskMoney, money, monthIndex, monthIso, parseMoney, plural } from "@/domain/format";
 import { cardSchema, purchaseSchema } from "@/domain/forms";
 import { allItems, byPerson, incomeOf, invoiceRows, monthsFrom, percent, sumOf } from "@/domain/stats";
-import type { AppData, Card } from "@/domain/types";
-import { addPurchase, deleteCard, deletePurchase, saveCard } from "@/server/actions";
+import type { AppData, Card, Purchase } from "@/domain/types";
+import { addPurchase, deleteCard, deletePurchase, saveCard, updatePurchase } from "@/server/actions";
 
-type SheetState = { kind: "card"; card: Card | null } | { kind: "purchase" } | null;
+type SheetState = { kind: "card"; card: Card | null } | { kind: "purchase"; purchase?: Purchase } | null;
 
 export function Cards({ data }: { data: AppData }) {
   const { month, person } = useView();
@@ -51,14 +51,15 @@ export function Cards({ data }: { data: AppData }) {
         </div>
       </section>
 
-      {card && <CardDetail key={card.id} data={data} card={card} onEdit={() => setSheet({ kind: "card", card })} onBuy={() => setSheet({ kind: "purchase" })} />}
+      {card && <CardDetail key={card.id} data={data} card={card} onEdit={() => setSheet({ kind: "card", card })} onBuy={() => setSheet({ kind: "purchase" })}
+        onEditPurchase={(purchase) => setSheet({ kind: "purchase", purchase })} />}
 
       <Sheet open={sheet?.kind === "card"} onClose={close} title={sheet?.kind === "card" && sheet.card ? "Editar cartão" : "Novo cartão"}>
         {sheet?.kind === "card" && <CardForm cards={data.cards} card={sheet.card} onSaved={(id) => { setSelected(id); close(); }} />}
       </Sheet>
       {card && (
-        <Sheet open={sheet?.kind === "purchase"} onClose={close} title={`Nova compra no ${card.name}`}>
-          <PurchaseForm data={data} card={card} onDone={close} />
+        <Sheet open={sheet?.kind === "purchase"} onClose={close} title={sheet?.kind === "purchase" && sheet.purchase ? "Editar compra" : `Nova compra no ${card.name}`}>
+          {sheet?.kind === "purchase" && <PurchaseForm key={sheet.purchase?.id ?? "nova"} data={data} card={card} purchase={sheet.purchase} onDone={close} />}
         </Sheet>
       )}
     </>
@@ -87,7 +88,7 @@ function CardForm({ cards, card, onSaved }: { cards: Card[]; card: Card | null; 
   );
 }
 
-function CardDetail({ data, card, onEdit, onBuy }: { data: AppData; card: Card; onEdit: () => void; onBuy: () => void }) {
+function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppData; card: Card; onEdit: () => void; onBuy: () => void; onEditPurchase: (p: Purchase) => void }) {
   const { month, person } = useView();
   const limit = useLimit(data.limitPct);
   const [scopeAll, setScopeAll] = useState(false);
@@ -136,7 +137,11 @@ function CardDetail({ data, card, onEdit, onBuy }: { data: AppData; card: Card; 
                 <span>{data.users.find((u) => u.id === x.userId)?.name}</span>
                 <span>{x.installments! > 1 ? `parcela ${x.installment} de ${x.installments}` : "à vista"}</span>
               </>}
-              action={<Confirm className={btn.quiet} label={`Excluir a compra ${x.name} e todas as parcelas`} confirm={x.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(x.purchaseId!))}><Icon name="trash" /></Confirm>} />
+              action={<>
+                <button type="button" className={btn.edit} aria-label={`Editar a compra ${x.name}`} title={`Editar a compra ${x.name}`}
+                  onClick={() => onEditPurchase(data.purchases.find((p) => p.id === x.purchaseId)!)}><Icon name="edit" /></button>
+                <span className="contents max-sm:hidden"><Confirm className={btn.quiet} label={`Excluir a compra ${x.name} e todas as parcelas`} confirm={x.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(x.purchaseId!))}><Icon name="trash" /></Confirm></span>
+              </>} />
           ))}
         </ul>
       </section>
@@ -158,10 +163,13 @@ function CardDetail({ data, card, onEdit, onBuy }: { data: AppData; card: Card; 
   );
 }
 
-function PurchaseForm({ data, card, onDone }: { data: AppData; card: Card; onDone: () => void }) {
+/** Nova compra ou, com `purchase`, edição dela (as parcelas são refeitas). */
+export function PurchaseForm({ data, card, purchase, onDone }: { data: AppData; card: Card; purchase?: Purchase; onDone: () => void }) {
   const { setMonth, notify } = useView();
   const categories = data.categories.filter((c) => c.type === "out");
-  const form = useZodForm(purchaseSchema, { name: "", amount: "", date: data.today, installments: "1", categoryId: categories[0]?.id });
+  const form = useZodForm(purchaseSchema, purchase
+    ? { name: purchase.name, amount: maskMoney(String(purchase.cents)), date: purchase.date, installments: String(purchase.installments), categoryId: purchase.categoryId }
+    : { name: "", amount: "", date: data.today, installments: "1", categoryId: categories[0]?.id });
   const { control, handleSubmit, formState: { isSubmitting } } = form;
   const [amount, date, count] = useWatch({ control, name: ["amount", "date", "installments"] });
   const cents = parseMoney(amount ?? "");
@@ -172,10 +180,10 @@ function PurchaseForm({ data, card, onDone }: { data: AppData; card: Card; onDon
     (cents ? (n > 1 ? `${n}x de ${money(split(cents, n)[1])}. ` : "À vista. ") : "") +
     (n > 1 ? `Primeira parcela na fatura de ${longMonth(first).toLowerCase()}, última em ${longMonth(first + n - 1).toLowerCase()}.` : `Cai na fatura de ${longMonth(first).toLowerCase()}.`);
 
-  const submit = handleSubmit((v) => settle(form, addPurchase({ cardId: card.id, ...v }), (month) => {
+  const submit = handleSubmit((v) => settle(form, purchase ? updatePurchase(purchase.id, v) : addPurchase({ cardId: card.id, ...v }), (month) => {
     const at = monthIndex(month);
     setMonth(at);
-    notify(`Compra lançada na fatura de ${longMonth(at).toLowerCase()}`);
+    notify(purchase ? `Compra atualizada: começa na fatura de ${longMonth(at).toLowerCase()}` : `Compra lançada na fatura de ${longMonth(at).toLowerCase()}`);
     onDone();
   }));
 
@@ -189,8 +197,11 @@ function PurchaseForm({ data, card, onDone }: { data: AppData; card: Card; onDon
       </div>
       <div aria-live="polite">{preview && <Notice>{preview}</Notice>}</div>
       <CategoryInput control={control} name="categoryId" type="out" categories={data.categories} />
+      {purchase && <Hint>Mudar o valor, as parcelas ou a data refaz as parcelas em todas as faturas.</Hint>}
       <FormError form={form} />
-      <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : "Lançar compra"}</button>
+      <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : purchase ? "Salvar alterações" : "Lançar compra"}</button>
+      {purchase && <DeleteButton label={purchase.installments > 1 ? "Excluir a compra e todas as parcelas" : "Excluir a compra"}
+        onDelete={() => deletePurchase(purchase.id)} onDone={() => { notify("Compra excluída"); onDone(); }} />}
     </form>
   );
 }

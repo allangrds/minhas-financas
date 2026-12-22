@@ -34,6 +34,10 @@ type NoUser<F> = Omit<Args<F>, "userId">;
 
 export const addEntry = async (i: NoUser<typeof ops.addEntry>) => run((db, userId) => ops.addEntry(db, { ...i, userId }));
 export const deleteEntry = async (id: number) => run((db) => ops.deleteEntry(db, id));
+// o terceiro argumento das edições (o segundo é o id)
+type Edit<F> = F extends (db: Db, id: number, a: infer A, ...rest: never[]) => unknown ? A : never;
+export const updateEntry = async (id: number, i: Edit<typeof ops.updateEntry>) => run((db) => ops.updateEntry(db, id, i));
+export const setEntryEffective = async (id: number, effective: boolean) => run((db) => ops.setEntryEffective(db, id, effective));
 export const addCategory = async (type: "in" | "out", name: string) => run((db) => ops.addCategory(db, type, name));
 export const setCategoryEssential = async (id: number, essential: boolean) => run((db) => ops.setCategoryEssential(db, id, essential));
 export const renameCategory = async (id: number, name: string) => run((db) => ops.renameCategory(db, id, name));
@@ -43,12 +47,15 @@ export const saveCard = async (i: Omit<Args<typeof ops.saveCard>, "initial"> & {
 export const deleteCard = async (id: number) => run((db) => ops.deleteCard(db, id));
 export const addPurchase = async (i: NoUser<typeof ops.addPurchase>) => run((db, userId) => ops.addPurchase(db, { ...i, userId }));
 export const deletePurchase = async (id: number) => run((db) => ops.deletePurchase(db, id));
+export const updatePurchase = async (id: number, i: Edit<typeof ops.updatePurchase>) => run((db) => ops.updatePurchase(db, id, i));
 export const addGoal = async (i: Args<typeof ops.addGoal>) => run((db) => ops.addGoal(db, i, nowMonth()));
 export const setGoalDue = async (id: number, due: string | null) => run((db) => ops.setGoalDue(db, id, due));
 export const deleteGoal = async (id: number) => run((db) => ops.deleteGoal(db, id));
+export const updateGoal = async (id: number, i: Edit<typeof ops.updateGoal>) => run((db) => ops.updateGoal(db, id, i, nowMonth()));
 export const clearGoalInitial = async (id: number) => run((db) => ops.clearGoalInitial(db, id));
 export const addMove = async (i: NoUser<typeof ops.addMove>) => run((db, userId) => ops.addMove(db, { ...i, userId }, nowMonth()));
 export const deleteMove = async (id: number) => run((db) => ops.deleteMove(db, id));
+export const updateMove = async (id: number, i: Edit<typeof ops.updateMove>) => run((db) => ops.updateMove(db, id, i, nowMonth()));
 export const setLimitPct = async (pct: number) => run((db) => ops.setLimitPct(db, pct));
 export const importExpenses = async (raw: string) => run((db, userId) => ops.importExpenses(db, raw, userId));
 export const undoImport = async (id: number) => run((db) => ops.undoImport(db, id));

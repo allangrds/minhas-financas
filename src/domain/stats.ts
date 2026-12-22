@@ -95,6 +95,13 @@ export function monthSummary(items: Item[], month: number, pct: number) {
  * Gastos essenciais do mês contra o limite de gastos. Só as categorias essenciais descontam:
  * o que sobra é quanto ainda dá para gastar com o resto. Sem entradas, não há percentual.
  */
+/** Saídas do mês já efetivadas e as ainda planejadas. Parcela de cartão conta como efetivada. */
+export function effectiveSplit(items: Item[], month: number) {
+  const out = items.filter((x) => x.type === "out" && x.month === month);
+  const pending = out.filter((x) => x.effective === false);
+  return { done: sumOf(out) - sumOf(pending), pending: sumOf(pending), pendingCount: pending.length };
+}
+
 /** Do limite do mês: quanto foi com essenciais, quanto com o resto e quanto ainda sobra (negativo = passou). */
 export function essentialSummary(items: Item[], essential: Set<number>, month: number, pct: number) {
   const { cap } = monthSummary(items, month, pct);

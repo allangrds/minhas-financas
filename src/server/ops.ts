@@ -46,13 +46,34 @@ export function loadData(db: Db, me: number, today: string): AppData {
 }
 
 const MAX_REPEAT = 60;
-export function addEntry(db: Db, i: { type: Kind; name: string; cents: number; month: string; categoryId: number; userId: number; repeat?: number }) {
+type EntryFields = { name: string; cents: number; month: string; categoryId: number; effective?: boolean };
+/** Valida os campos editáveis de um lançamento. Só saída pode ser efetivada. */
+const entryFields = (db: Db, type: Kind, i: EntryFields) => ({
+  name: text(i.name, "o nome"), cents: cents(i.cents), month: month(i.month),
+  categoryId: categoryOk(db, i.categoryId, type), effective: type === "out" && i.effective === true,
+});
+const entryOk = (db: Db, id: number) => {
+  const entry = db.select().from(t.entries).where(eq(t.entries.id, id)).get();
+  check(entry, "Lançamento não encontrado.");
+  return entry;
+};
+
+export function addEntry(db: Db, i: EntryFields & { type: Kind; userId: number; repeat?: number }) {
   check(i.type === "in" || i.type === "out", "Tipo inválido.");
   const times = int(i.repeat ?? 1, 1, MAX_REPEAT, `Repita por 1 a ${MAX_REPEAT} meses.`);
-  const first = monthIndex(month(i.month));
-  const row = { type: i.type, name: text(i.name, "o nome"), cents: cents(i.cents), categoryId: categoryOk(db, i.categoryId, i.type), userId: userOk(db, i.userId) };
-  // cada mês vira um lançamento próprio, que pode ser excluído sozinho
-  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k) }))).run();
+  const row = { ...entryFields(db, i.type, i), type: i.type, userId: userOk(db, i.userId) };
+  const first = monthIndex(row.month);
+  // cada mês vira um lançamento próprio, que pode ser excluído sozinho; os meses seguintes começam planejados
+  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k), effective: k === 0 && row.effective }))).run();
+}
+/** Edita nome, valor, mês, categoria e a marca de efetivada. Tipo e responsável não mudam. */
+export function updateEntry(db: Db, id: number, i: EntryFields) {
+  const entry = entryOk(db, id);
+  db.update(t.entries).set(entryFields(db, entry.type, i)).where(eq(t.entries.id, id)).run();
+}
+export function setEntryEffective(db: Db, id: number, effective: boolean) {
+  check(entryOk(db, id).type === "out", "Só saídas podem ser marcadas como efetivadas.");
+  db.update(t.entries).set({ effective: effective === true }).where(eq(t.entries.id, id)).run();
 }
 export const deleteEntry = (db: Db, id: number) => void db.delete(t.entries).where(eq(t.entries.id, id)).run();
 
@@ -111,21 +132,44 @@ export function saveCard(db: Db, i: { id?: number; name: string; closeDay: numbe
 }
 export const deleteCard = (db: Db, id: number) => void db.delete(t.cards).where(eq(t.cards.id, id)).run();
 
-export function addPurchase(db: Db, i: { cardId: number; name: string; cents: number; installments: number; date: string; categoryId: number; userId: number }) {
-  const card = db.select().from(t.cards).where(eq(t.cards.id, i.cardId)).get();
-  check(card, "Cartão não encontrado.");
+type PurchaseFields = { name: string; cents: number; installments: number; date: string; categoryId: number };
+const purchaseFields = (db: Db, i: PurchaseFields) => {
   check(isDate(i.date), "Informe a data da compra.");
-  db.insert(t.purchases).values({
-    cardId: card.id, name: text(i.name, "a descrição"), cents: cents(i.cents), date: i.date,
-    installments: int(i.installments, 1, 48, "As parcelas vão de 1 a 48."), categoryId: categoryOk(db, i.categoryId, "out"), userId: userOk(db, i.userId),
-  }).run();
+  return {
+    name: text(i.name, "a descrição"), cents: cents(i.cents), date: i.date,
+    installments: int(i.installments, 1, 48, "As parcelas vão de 1 a 48."), categoryId: categoryOk(db, i.categoryId, "out"),
+  };
+};
+const cardOf = (db: Db, id: number) => db.select().from(t.cards).where(eq(t.cards.id, id)).get();
+
+export function addPurchase(db: Db, i: PurchaseFields & { cardId: number; userId: number }) {
+  const card = cardOf(db, i.cardId);
+  check(card, "Cartão não encontrado.");
+  db.insert(t.purchases).values({ ...purchaseFields(db, i), cardId: card.id, userId: userOk(db, i.userId) }).run();
   return monthIso(firstInvoice(card, i.date)!);
+}
+/** Edita a compra; as parcelas são recalculadas a partir dela. Devolve o mês da primeira fatura. */
+export function updatePurchase(db: Db, id: number, i: PurchaseFields) {
+  const purchase = db.select().from(t.purchases).where(eq(t.purchases.id, id)).get();
+  check(purchase, "Compra não encontrada.");
+  const values = purchaseFields(db, i);
+  db.update(t.purchases).set(values).where(eq(t.purchases.id, id)).run();
+  return monthIso(firstInvoice(cardOf(db, purchase.cardId)!, values.date)!);
 }
 export const deletePurchase = (db: Db, id: number) => void db.delete(t.purchases).where(eq(t.purchases.id, id)).run();
 
 export function addGoal(db: Db, i: { name: string; target: number; initial?: number; due: string | null }, now: string) {
   if (i.due !== null) check(month(i.due) >= now, "Escolha uma data a partir deste mês.");
   return db.insert(t.goals).values({ name: text(i.name, "o nome", 60), target: cents(i.target), initial: i.initial ? cents(i.initial) : 0, start: now, due: i.due }).returning({ id: t.goals.id }).get().id;
+}
+/** Edita a meta. A data precisa ser deste mês em diante, salvo se for a mesma que já estava. */
+export function updateGoal(db: Db, id: number, i: { name: string; target: number; initial: number; due: string | null }, now: string) {
+  const goal = db.select().from(t.goals).where(eq(t.goals.id, id)).get();
+  check(goal, "Meta não encontrada.");
+  const values = { name: text(i.name, "o nome", 60), target: cents(i.target), initial: i.initial ? cents(i.initial) : 0, due: i.due === null ? null : month(i.due) };
+  if (values.due !== null && values.due !== goal.due) check(values.due >= now, "Escolha uma data a partir deste mês.");
+  check(savedIn(db, id) - goal.initial + values.initial >= 0, "Com esse valor inicial o guardado ficaria negativo. Exclua a retirada antes.");
+  db.update(t.goals).set(values).where(eq(t.goals.id, id)).run();
 }
 export const setGoalDue = (db: Db, id: number, due: string | null) =>
   void db.update(t.goals).set({ due: due === null ? null : month(due) }).where(eq(t.goals.id, id)).run();
@@ -148,6 +192,17 @@ export function addMove(db: Db, i: { goalId: number; month: string; cents: numbe
   check(month(i.month) <= now, "Lance apenas até o mês atual.");
   if (i.withdraw) check(value <= savedIn(db, i.goalId), "A retirada é maior que o valor guardado.");
   db.insert(t.goalMoves).values({ goalId: i.goalId, month: i.month, cents: i.withdraw ? -value : value, userId: userOk(db, i.userId) }).run();
+}
+/** Edita valor, mês e tipo (aporte ou retirada). O responsável não muda e o guardado nunca fica negativo. */
+export function updateMove(db: Db, id: number, i: { cents: number; month: string; withdraw: boolean }, now: string) {
+  const move = db.select().from(t.goalMoves).where(eq(t.goalMoves.id, id)).get();
+  check(move, "Lançamento da meta não encontrado.");
+  const value = cents(i.cents);
+  check(month(i.month) <= now, "Lance apenas até o mês atual.");
+  const signed = i.withdraw ? -value : value;
+  const left = savedIn(db, move.goalId) - move.cents + signed;
+  check(left >= 0, i.withdraw ? "A retirada é maior que o valor guardado." : "Com esse valor o guardado ficaria negativo. Exclua a retirada antes.");
+  db.update(t.goalMoves).set({ cents: signed, month: i.month }).where(eq(t.goalMoves.id, id)).run();
 }
 export function deleteMove(db: Db, id: number) {
   const move = db.select().from(t.goalMoves).where(eq(t.goalMoves.id, id)).get();
@@ -179,7 +234,7 @@ export function importExpenses(db: Db, raw: string, me: number): ImportReport {
         created.push(row.category);
       }
       if (row.kind === "entry") {
-        ids.entries.push(db.insert(t.entries).values({ type: "out", name: row.name, cents: row.cents, month: monthIso(row.month), categoryId, userId: row.userId }).returning({ id: t.entries.id }).get().id);
+        ids.entries.push(db.insert(t.entries).values({ type: "out", name: row.name, cents: row.cents, month: monthIso(row.month), categoryId, userId: row.userId, effective: true }).returning({ id: t.entries.id }).get().id);
         last = row.month;
       } else {
         ids.purchases.push(db.insert(t.purchases).values({ cardId: row.cardId, name: row.name, cents: row.cents, installments: row.installments, date: row.date, categoryId, userId: row.userId }).returning({ id: t.purchases.id }).get().id);

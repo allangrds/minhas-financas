@@ -34,9 +34,10 @@ const whole = (min: number, max: number, message: string) => z.string().transfor
 const month = z.string().refine(isMonth, "Informe o mês.");
 const categoryId = z.number({ error: "Escolha uma categoria." }).int("Escolha uma categoria.").positive("Escolha uma categoria.");
 
-/** Mês opcional ("" vira null) que não pode ficar antes de `now`. */
-const dueFrom = (now: number) => z.string().transform((v, ctx) => {
+/** Mês opcional ("" vira null) que não pode ficar antes de `now`, salvo se for `keep` (a data que a meta já tinha). */
+const dueFrom = (now: number, keep?: string | null) => z.string().transform((v, ctx) => {
   if (!v) return null;
+  if (v === keep) return v;
   if (!isMonth(v) || monthIndex(v) < now) { ctx.addIssue({ code: "custom", message: "Escolha uma data a partir deste mês." }); return z.NEVER; }
   return v;
 });
@@ -47,6 +48,7 @@ export const entrySchema = z.object({
   month,
   repeat: whole(1, 60, "Repita por 1 a 60 meses."),
   categoryId,
+  effective: z.boolean().optional(),
 }).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
 
 const DAYS = "Os dias de fechamento e vencimento vão de 1 a 31.";
@@ -65,11 +67,12 @@ export const purchaseSchema = z.object({
   categoryId,
 }).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
 
-export const goalSchema = (now: number) => z.object({
+/** `currentDue` é a data da meta ao editar: ela pode ficar mesmo se já passou. */
+export const goalSchema = (now: number, currentDue?: string | null) => z.object({
   name: text("o nome", 60),
   target: money,
   initial: optionalMoney(0),
-  due: dueFrom(now),
+  due: dueFrom(now, currentDue),
 });
 
 export const goalDueSchema = (now: number) => z.object({ due: dueFrom(now) });
@@ -77,6 +80,12 @@ export const goalDueSchema = (now: number) => z.object({ due: dueFrom(now) });
 export const moveSchema = (now: number) => z.object({
   amount: money,
   month: month.refine((v) => monthIndex(v) <= now, "Lance apenas até o mês atual."),
+}).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
+
+export const moveEditSchema = (now: number) => z.object({
+  amount: money,
+  month: month.refine((v) => monthIndex(v) <= now, "Lance apenas até o mês atual."),
+  withdraw: z.boolean(),
 }).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
 
 /** `current` é o nome atual, ao renomear: mudar só as maiúsculas não conta como repetido. */

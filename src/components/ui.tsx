@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
+import { Icon } from "./Icon";
 import { MONTH_OPTIONS } from "./months";
 import { maskMoney } from "@/domain/format";
 import { categorySchema } from "@/domain/forms";
@@ -19,6 +20,8 @@ export const btn = {
   danger: `${BTN} border border-transparent bg-transparent text-neg hover:bg-neg-soft`,
   /** botão de ícone discreto, para excluir item de lista */
   quiet: "inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted transition-colors hover:bg-neg-soft hover:text-neg",
+  /** botão de ícone discreto, para editar item de lista */
+  edit: "inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl px-2 text-muted transition-colors hover:bg-brand-soft hover:text-brand",
   icon: "min-w-11 px-2.5",
   block: "w-full",
 };
@@ -212,13 +215,15 @@ export function Segmented<T extends string | number | boolean | null>({ label, o
 }
 
 /** Interruptor liga/desliga, com o estado em texto ao lado (o texto some no celular quando `compact`). */
-export function Switch({ checked, onChange, labelledBy, label, disabled, compact }: {
+export function Switch({ checked, onChange, labelledBy, label, disabled, compact, text = ["Essencial", "Não essencial"], ref, onBlur }: {
   checked: boolean; onChange: () => void; labelledBy?: string; label?: string; disabled?: boolean; compact?: boolean;
+  /** texto ao lado, ligado e desligado */
+  text?: [string, string]; ref?: React.Ref<HTMLButtonElement>; onBlur?: () => void;
 }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-labelledby={labelledBy} aria-label={label} disabled={disabled} onClick={onChange}
+    <button ref={ref} type="button" role="switch" aria-checked={checked} aria-labelledby={labelledBy} aria-label={label} disabled={disabled} onClick={onChange} onBlur={onBlur}
       className="group/switch inline-flex min-h-11 flex-none items-center gap-2.5 rounded-xl px-1 text-sm text-muted aria-checked:text-ink disabled:opacity-60">
-      <span className={cx("min-w-[92px] text-right", compact && "max-sm:hidden")}>{checked ? "Essencial" : "Não essencial"}</span>
+      <span className={cx("min-w-[92px] text-right", compact && "max-sm:hidden")}>{checked ? text[0] : text[1]}</span>
       <span className="relative h-7 w-12 rounded-full bg-line-strong/60 shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)] transition-colors group-aria-checked/switch:bg-brand">
         <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] transition-transform group-aria-checked/switch:translate-x-5" />
       </span>
@@ -240,6 +245,19 @@ export function Confirm({ children, confirm = "Confirmar", label, onConfirm, cla
       }}>
       {armed ? confirm : children}
     </button>
+  );
+}
+
+/** Excluir dentro do painel de edição (no celular, a lixeira sai da linha para caber o nome). */
+export function DeleteButton({ label, confirm = "Confirmar exclusão", onDelete, onDone }: { label: string; confirm?: string; onDelete: () => Promise<Result<unknown>>; onDone: () => void }) {
+  const { pending, error, run } = useAction();
+  return (
+    <>
+      <Confirm className={cx(btn.danger, btn.block)} confirm={confirm} disabled={pending} onConfirm={() => run(onDelete, onDone)}>
+        <Icon name="trash" />{label}
+      </Confirm>
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }
 
