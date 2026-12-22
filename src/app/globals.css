@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/*
+ * Tokens do app. Cada cor vira uma classe do Tailwind (bg-surface, text-muted, border-line…).
+ * O tema escuro só troca os valores das variáveis, então as classes não precisam de "dark:".
+ */
+@theme static {
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Inter, sans-serif;
+  --container-page: 1280px; /* a mesma largura máxima em todas as páginas */
+
+  --color-bg: #e9f0ed;
+  --color-surface: #ffffff;
+  --color-surface-2: #f3f7f5;
+  --color-ink: #13221e;
+  --color-muted: #536360;
+  --color-line: #d5dfdb;
+  --color-line-strong: #87938f;
+  --color-brand: #0b6b57;
+  --color-brand-hover: #085444;
+  --color-brand-ink: #ffffff;
+  --color-brand-soft: #dcefe8;
+  --color-pos: #0b6b57;
+  --color-neg: #b42318;
+  --color-neg-soft: #fbe7e4;
+  --color-focus: #2a6fd6;
+  /* séries dos gráficos: paleta validada (daltonismo e contraste) nos dois temas */
+  --color-in: #257de0;
+  --color-out: #f47230;
+  --color-saved: #00b894;
+  --color-c1: #257de0; --color-c2: #f47230; --color-c3: #00b894; --color-c4: #f2a600;
+  --color-c5: #ee7fac; --color-c6: #008a17; --color-c7: #6a4ce2; --color-c8: #ec4647;
+  --color-grid: #e3eae7;
+  --color-track: #dfe8e4;
+
+  --animate-sheet-up: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-side: sheet-side 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes sheet-up { from { transform: translateY(32px); opacity: 0; } }
+  @keyframes sheet-side { from { transform: translateX(32px); opacity: 0; } }
+}
+
+:root {
+  color-scheme: light dark;
+  /* vidro: borda clara, brilho no alto e sombra difusa */
+  --glass-tint: 66%;
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-highlight: rgb(255 255 255 / 0.9);
+  --glass-shadow: rgb(16 48 40 / 0.18);
+  /* manchas de cor do fundo, que o vidro desfoca */
+  --blob-1: #b8e3d2; --blob-2: #cadcf6; --blob-3: #e3edcc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #08110f;
+    --color-surface: #13201c;
+    --color-surface-2: #1a2a25;
+    --color-ink: #e4ece9;
+    --color-muted: #9cada7;
+    --color-line: #2a3a35;
+    --color-line-strong: #5f716b;
+    --color-brand: #45c29d;
+    --color-brand-hover: #66d3b2;
+    --color-brand-ink: #05211a;
+    --color-brand-soft: #173a31;
+    --color-pos: #45c29d;
+    --color-neg: #f28b7f;
+    --color-neg-soft: #3b1e1b;
+    --color-focus: #7fb2ff;
+    --color-in: #338ced;
+    --color-out: #e76624;
+    --color-saved: #00a888;
+    --color-c1: #338ced; --color-c2: #e76624; --color-c3: #00a888; --color-c4: #d28e05;
+    --color-c5: #e24d8b; --color-c6: #0aac23; --color-c7: #9887ef; --color-c8: #eb6263;
+    --color-grid: #22322d;
+    --color-track: #243530;
+    --glass-tint: 62%;
+    --glass-edge: rgb(255 255 255 / 0.09);
+    --glass-highlight: rgb(255 255 255 / 0.08);
+    --glass-shadow: rgb(0 0 0 / 0.55);
+    --blob-1: #0e3b30; --blob-2: #11284a; --blob-3: #1b2f1d;
+  }
+}
+
+/* Superfície de vidro: painéis. Com "reduzir transparência" no sistema, fica sólida. */
+@utility glass {
+  background: color-mix(in srgb, var(--color-surface) var(--glass-tint), transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 2px rgb(0 0 0 / 0.04), 0 16px 40px -18px var(--glass-shadow);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Vidro mais denso: barras de navegação e painel de formulário, que ficam sobre o conteúdo. */
+@utility glass-strong {
+  background: color-mix(in srgb, var(--color-surface) calc(var(--glass-tint) + 18%), transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 18px 48px -16px var(--glass-shadow);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* o fundo com cor fica parado atrás de tudo (no iOS, background-attachment: fixed não funciona) */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(55rem 38rem at 0% -5%, var(--blob-1), transparent 62%),
+      radial-gradient(48rem 36rem at 100% 0%, var(--blob-2), transparent 60%),
+      radial-gradient(52rem 40rem at 60% 105%, var(--blob-3), transparent 62%);
+  }
+  h1, h2, h3 { @apply font-display font-bold tracking-tight text-balance; }
+  h2 { @apply text-xl leading-tight; }
+  h3 { @apply text-base; }
+  button, input, select { touch-action: manipulation; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  summary::-webkit-details-marker { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}

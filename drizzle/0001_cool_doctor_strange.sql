@@ -1,0 +1,1 @@
+ALTER TABLE `goals` ADD `initial` integer DEFAULT 0 NOT NULL;

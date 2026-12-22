@@ -1,0 +1,17 @@
+# dependências e build
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# bancos com os dados reais e de desenvolvimento (e os backups)
+data/
+data-dev/
+
+# segredos e anotações locais
+.env*
+*.local.md
+.claude/settings.local.json
+
+# macOS
+.DS_Store

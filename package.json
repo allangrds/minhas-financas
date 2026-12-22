@@ -1,0 +1,46 @@
+{
+  "name": "financas-pessoais",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3080",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3080",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "user:add": "tsx scripts/user-add.ts",
+    "backup": "tsx scripts/backup.ts"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@hookform/resolvers": "^7.0.25",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.94.0",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4.3.5",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^26",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9",
+    "vitest": "^4"
+  },
+  "volta": {
+    "node": "26.15.1",
+    "npm": "11.21.3"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

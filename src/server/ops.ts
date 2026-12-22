@@ -1,0 +1,205 @@
+// Operações no banco com validação. Sem dependência do Next, para poderem ser testadas.
+import { and, eq, sql } from "drizzle-orm";
+import type { Db } from "../db";
+import * as t from "../db/schema";
+import { firstInvoice } from "../domain/cards";
+import { isDate, isMonth, monthIndex, monthIso, sameName } from "../domain/format";
+import { planImport } from "../domain/import";
+import type { AppData, Kind } from "../domain/types";
+
+export class Invalid extends Error {}
+const check: (ok: unknown, message: string) => asserts ok = (ok, message) => { if (!ok) throw new Invalid(message); };
+
+const text = (v: unknown, what: string, max = 80) => {
+  const s = typeof v === "string" ? v.trim() : "";
+  check(s && s.length <= max, `Informe ${what} (até ${max} caracteres).`);
+  return s;
+};
+const cents = (v: unknown) => {
+  check(Number.isInteger(v) && (v as number) > 0 && (v as number) <= 100_000_000_000, "Informe um valor maior que zero.");
+  return v as number;
+};
+const int = (v: unknown, min: number, max: number, message: string) => {
+  check(Number.isInteger(v) && (v as number) >= min && (v as number) <= max, message);
+  return v as number;
+};
+const month = (v: unknown) => { check(typeof v === "string" && isMonth(v), "Informe o mês."); return v as string; };
+
+const userOk = (db: Db, id: number) => { check(db.select().from(t.users).where(eq(t.users.id, id)).get(), "Pessoa não encontrada."); return id; };
+const categoryOk = (db: Db, id: number, type: Kind, message = "Escolha uma categoria.") => {
+  check(db.select().from(t.categories).where(and(eq(t.categories.id, id), eq(t.categories.type, type))).get(), message);
+  return id;
+};
+
+export function loadData(db: Db, me: number, today: string): AppData {
+  return {
+    today, me,
+    limitPct: db.select().from(t.settings).get()!.limitPct,
+    users: db.select({ id: t.users.id, name: t.users.name }).from(t.users).orderBy(t.users.id).all(),
+    categories: db.select().from(t.categories).orderBy(t.categories.id).all(),
+    entries: db.select().from(t.entries).orderBy(t.entries.id).all().map((e) => ({ ...e, month: monthIndex(e.month) })),
+    cards: db.select().from(t.cards).orderBy(t.cards.id).all(),
+    purchases: db.select().from(t.purchases).orderBy(t.purchases.id).all(),
+    goals: db.select().from(t.goals).orderBy(t.goals.id).all().map((g) => ({ ...g, start: monthIndex(g.start), due: g.due ? monthIndex(g.due) : null })),
+    moves: db.select().from(t.goalMoves).orderBy(t.goalMoves.id).all().map((m) => ({ ...m, month: monthIndex(m.month) })),
+  };
+}
+
+const MAX_REPEAT = 60;
+export function addEntry(db: Db, i: { type: Kind; name: string; cents: number; month: string; categoryId: number; userId: number; repeat?: number }) {
+  check(i.type === "in" || i.type === "out", "Tipo inválido.");
+  const times = int(i.repeat ?? 1, 1, MAX_REPEAT, `Repita por 1 a ${MAX_REPEAT} meses.`);
+  const first = monthIndex(month(i.month));
+  const row = { type: i.type, name: text(i.name, "o nome"), cents: cents(i.cents), categoryId: categoryOk(db, i.categoryId, i.type), userId: userOk(db, i.userId) };
+  // cada mês vira um lançamento próprio, que pode ser excluído sozinho
+  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k) }))).run();
+}
+export const deleteEntry = (db: Db, id: number) => void db.delete(t.entries).where(eq(t.entries.id, id)).run();
+
+export function addCategory(db: Db, type: Kind, raw: string): number {
+  check(type === "in" || type === "out", "Tipo inválido.");
+  const name = text(raw, "o nome da categoria", 40);
+  const found = db.select().from(t.categories).where(eq(t.categories.type, type)).all().find((c) => sameName(c.name, name));
+  if (found) return found.id;
+  return db.insert(t.categories).values({ type, name }).returning({ id: t.categories.id }).get().id;
+}
+
+export function setCategoryEssential(db: Db, id: number, essential: boolean) {
+  categoryOk(db, id, "out", "Escolha uma categoria de saída.");
+  db.update(t.categories).set({ essential: essential === true }).where(eq(t.categories.id, id)).run();
+}
+
+export function renameCategory(db: Db, id: number, raw: string) {
+  const cat = db.select().from(t.categories).where(eq(t.categories.id, id)).get();
+  check(cat, "Categoria não encontrada.");
+  const name = text(raw, "o nome da categoria", 40);
+  const others = db.select().from(t.categories).where(eq(t.categories.type, cat.type)).all().filter((c) => c.id !== id);
+  check(!others.some((c) => sameName(c.name, name)), "Já existe uma categoria com esse nome.");
+  db.update(t.categories).set({ name }).where(eq(t.categories.id, id)).run();
+}
+
+const categoryInUse = (db: Db, id: number) =>
+  db.select().from(t.entries).where(eq(t.entries.categoryId, id)).get() || db.select().from(t.purchases).where(eq(t.purchases.categoryId, id)).get();
+
+export function deleteCategory(db: Db, id: number) {
+  const cat = db.select().from(t.categories).where(eq(t.categories.id, id)).get();
+  if (!cat) return;
+  check(!categoryInUse(db, id), "Esta categoria tem lançamentos e não pode ser excluída.");
+  const count = db.select({ n: sql<number>`count(*)` }).from(t.categories).where(eq(t.categories.type, cat.type)).get()!.n;
+  check(count > 1, "Mantenha pelo menos uma categoria.");
+  db.delete(t.categories).where(eq(t.categories.id, id)).run();
+}
+
+export function saveCard(db: Db, i: { id?: number; name: string; closeDay: number; dueDay: number; initial?: { cents: number; month: string; userId: number } }): number {
+  const days = "Os dias de fechamento e vencimento vão de 1 a 31.";
+  const values = { name: text(i.name, "o nome do cartão", 40), closeDay: int(i.closeDay, 1, 31, days), dueDay: int(i.dueDay, 1, 31, days) };
+  check(!db.select().from(t.cards).all().some((c) => c.id !== i.id && sameName(c.name, values.name)), "Já existe um cartão com esse nome.");
+  if (i.id) {
+    db.update(t.cards).set(values).where(eq(t.cards.id, i.id)).run();
+    return i.id;
+  }
+  return db.transaction(() => {
+    const cardId = db.insert(t.cards).values(values).returning({ id: t.cards.id }).get().id;
+    if (i.initial) {
+      // valor que já estava na fatura: uma compra à vista, datada para cair no mês escolhido
+      const offset = (values.dueDay <= values.closeDay ? 1 : 0) + (values.closeDay === 1 ? 1 : 0);
+      const date = `${monthIso(monthIndex(month(i.initial.month)) - offset)}-01`;
+      addPurchase(db, { cardId, name: "Valor já na fatura", cents: i.initial.cents, installments: 1, date, categoryId: addCategory(db, "out", "Outros"), userId: i.initial.userId });
+    }
+    return cardId;
+  });
+}
+export const deleteCard = (db: Db, id: number) => void db.delete(t.cards).where(eq(t.cards.id, id)).run();
+
+export function addPurchase(db: Db, i: { cardId: number; name: string; cents: number; installments: number; date: string; categoryId: number; userId: number }) {
+  const card = db.select().from(t.cards).where(eq(t.cards.id, i.cardId)).get();
+  check(card, "Cartão não encontrado.");
+  check(isDate(i.date), "Informe a data da compra.");
+  db.insert(t.purchases).values({
+    cardId: card.id, name: text(i.name, "a descrição"), cents: cents(i.cents), date: i.date,
+    installments: int(i.installments, 1, 48, "As parcelas vão de 1 a 48."), categoryId: categoryOk(db, i.categoryId, "out"), userId: userOk(db, i.userId),
+  }).run();
+  return monthIso(firstInvoice(card, i.date)!);
+}
+export const deletePurchase = (db: Db, id: number) => void db.delete(t.purchases).where(eq(t.purchases.id, id)).run();
+
+export function addGoal(db: Db, i: { name: string; target: number; initial?: number; due: string | null }, now: string) {
+  if (i.due !== null) check(month(i.due) >= now, "Escolha uma data a partir deste mês.");
+  return db.insert(t.goals).values({ name: text(i.name, "o nome", 60), target: cents(i.target), initial: i.initial ? cents(i.initial) : 0, start: now, due: i.due }).returning({ id: t.goals.id }).get().id;
+}
+export const setGoalDue = (db: Db, id: number, due: string | null) =>
+  void db.update(t.goals).set({ due: due === null ? null : month(due) }).where(eq(t.goals.id, id)).run();
+export const deleteGoal = (db: Db, id: number) => void db.delete(t.goals).where(eq(t.goals.id, id)).run();
+
+const savedIn = (db: Db, goalId: number) =>
+  (db.select({ n: t.goals.initial }).from(t.goals).where(eq(t.goals.id, goalId)).get()?.n ?? 0) +
+  db.select({ n: sql<number>`coalesce(sum(cents), 0)` }).from(t.goalMoves).where(eq(t.goalMoves.goalId, goalId)).get()!.n;
+
+export function clearGoalInitial(db: Db, id: number) {
+  const goal = db.select().from(t.goals).where(eq(t.goals.id, id)).get();
+  if (!goal) return;
+  check(savedIn(db, id) - goal.initial >= 0, "Excluir esse valor deixaria o guardado negativo. Exclua a retirada antes.");
+  db.update(t.goals).set({ initial: 0 }).where(eq(t.goals.id, id)).run();
+}
+
+export function addMove(db: Db, i: { goalId: number; month: string; cents: number; withdraw: boolean; userId: number }, now: string) {
+  check(db.select().from(t.goals).where(eq(t.goals.id, i.goalId)).get(), "Meta não encontrada.");
+  const value = cents(i.cents);
+  check(month(i.month) <= now, "Lance apenas até o mês atual.");
+  if (i.withdraw) check(value <= savedIn(db, i.goalId), "A retirada é maior que o valor guardado.");
+  db.insert(t.goalMoves).values({ goalId: i.goalId, month: i.month, cents: i.withdraw ? -value : value, userId: userOk(db, i.userId) }).run();
+}
+export function deleteMove(db: Db, id: number) {
+  const move = db.select().from(t.goalMoves).where(eq(t.goalMoves.id, id)).get();
+  if (!move) return;
+  check(savedIn(db, move.goalId) - move.cents >= 0, "Excluir este aporte deixaria o guardado negativo. Exclua a retirada antes.");
+  db.delete(t.goalMoves).where(eq(t.goalMoves.id, id)).run();
+}
+
+export function setLimitPct(db: Db, pct: number) {
+  db.update(t.settings).set({ limitPct: int(pct, 1, 200, "O limite vai de 1% a 200%.") }).where(eq(t.settings.id, 1)).run();
+}
+
+export type ImportReport = { importId: number | null; count: number; errors: string[]; createdCategories: string[]; month: string | null };
+
+export function importExpenses(db: Db, raw: string, me: number): ImportReport {
+  check(typeof raw === "string" && raw.length <= 900_000, "O arquivo é grande demais (máximo 900 KB).");
+  const plan = planImport(raw, { cards: db.select().from(t.cards).all(), me: userOk(db, me) });
+  if ("fatal" in plan) throw new Invalid(plan.fatal);
+  return db.transaction(() => {
+    const ids = { entries: [] as number[], purchases: [] as number[], categories: [] as number[] };
+    const created: string[] = [];
+    let last: number | null = null;
+    for (const row of plan.rows) {
+      const known = db.select().from(t.categories).where(eq(t.categories.type, "out")).all().find((c) => sameName(c.name, row.category));
+      let categoryId = known?.id;
+      if (!categoryId) {
+        categoryId = addCategory(db, "out", row.category);
+        ids.categories.push(categoryId);
+        created.push(row.category);
+      }
+      if (row.kind === "entry") {
+        ids.entries.push(db.insert(t.entries).values({ type: "out", name: row.name, cents: row.cents, month: monthIso(row.month), categoryId, userId: row.userId }).returning({ id: t.entries.id }).get().id);
+        last = row.month;
+      } else {
+        ids.purchases.push(db.insert(t.purchases).values({ cardId: row.cardId, name: row.name, cents: row.cents, installments: row.installments, date: row.date, categoryId, userId: row.userId }).returning({ id: t.purchases.id }).get().id);
+        last = row.firstMonth;
+      }
+    }
+    const count = ids.entries.length + ids.purchases.length;
+    const importId = count ? db.insert(t.imports).values({ userId: me, payload: JSON.stringify(ids) }).returning({ id: t.imports.id }).get().id : null;
+    return { importId, count, errors: plan.errors, createdCategories: created, month: last === null ? null : monthIso(last) };
+  });
+}
+
+export function undoImport(db: Db, importId: number) {
+  const row = db.select().from(t.imports).where(eq(t.imports.id, importId)).get();
+  check(row && !row.undone, "Essa importação já foi desfeita.");
+  const ids = JSON.parse(row.payload) as { entries: number[]; purchases: number[]; categories: number[] };
+  db.transaction(() => {
+    for (const id of ids.entries) deleteEntry(db, id);
+    for (const id of ids.purchases) deletePurchase(db, id);
+    for (const id of ids.categories) if (!categoryInUse(db, id)) db.delete(t.categories).where(eq(t.categories.id, id)).run();
+    db.update(t.imports).set({ undone: 1 }).where(eq(t.imports.id, importId)).run();
+  });
+}

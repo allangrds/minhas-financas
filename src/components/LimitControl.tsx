@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { setLimitPct } from "@/server/actions";
+import { limitSchema } from "@/domain/forms";
+import { cx, ErrorText, FieldError, inputCls, useAction } from "./ui";
+
+/** O percentual fica no banco e vale para o casal. Grava meio segundo depois da última mudança. */
+export function useLimit(saved: number) {
+  const [pct, setPct] = useState(saved);
+  const { error, run } = useAction();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => setPct(saved), [saved]);
+  const change = (raw: number) => {
+    const value = Math.max(1, Math.min(200, Math.round(raw) || 1));
+    setPct(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => run(() => setLimitPct(value)), 500);
+  };
+  return { pct, change, error };
+}
+
+export function LimitControl({ pct, change, error, slider }: ReturnType<typeof useLimit> & { slider?: boolean }) {
+  // enquanto digita, o campo pode ficar vazio ou inválido: mostra o motivo e só grava quando o valor é válido
+  const [draft, setDraft] = useState<string | null>(null);
+  const parsed = draft === null ? null : limitSchema.safeParse(draft);
+  const invalid = parsed && !parsed.success ? parsed.error.issues[0].message : "";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="font-semibold">Gastar até</span>
+      {slider && <input type="range" aria-label="Percentual limite (controle deslizante)" min={10} max={120} step={5} value={pct} className="w-40 accent-brand" onChange={(e) => change(Number(e.target.value))} />}
+      <span className="inline-flex items-center gap-2 text-sm text-muted">
+        <input type="text" inputMode="numeric" name="limite" aria-label="Percentual limite" maxLength={3} value={draft ?? pct}
+          aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? "limite-erro" : undefined}
+          className={cx(inputCls, "w-[90px]")}
+          onChange={(e) => { const v = e.target.value; setDraft(v); const ok = limitSchema.safeParse(v); if (ok.success) change(ok.data); }}
+          onBlur={() => setDraft(null)} />
+        % da receita
+      </span>
+      <FieldError id="limite-erro">{invalid}</FieldError>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}

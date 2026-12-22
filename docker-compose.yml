@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    container_name: financas-pessoais
+    restart: unless-stopped
+    ports:
+      - "3080:3080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      TZ: America/Sao_Paulo

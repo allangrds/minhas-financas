@@ -1,0 +1,9 @@
+node_modules
+.next
+data
+.git
+.claude
+*.local.md
+.env*
+data-dev
+README.md

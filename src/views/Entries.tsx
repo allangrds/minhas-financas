@@ -1,0 +1,189 @@
+"use client";
+
+import { useState } from "react";
+import { Icon } from "@/components/Icon";
+import { LineChart } from "@/components/LineChart";
+import { useView } from "@/components/Shell";
+import { Sheet } from "@/components/Sheet";
+import { useWatch } from "react-hook-form";
+import { CategoryInput, FormError, MoneyInput, MonthInput, settle, TextInput, useZodForm } from "@/components/form";
+import { btn, Chips, Confirm, cx, ErrorText, fieldsRow, ItemRow, numCls, PanelHead, panelCls, Switch, tagCls, useAction } from "@/components/ui";
+import { isMonth, longMonth, money, monthIndex, monthIso, monthName, plural, shortMonth } from "@/domain/format";
+import { entrySchema } from "@/domain/forms";
+import { allItems, byPerson, filterByCategory, monthsFrom, monthTotals, splitByCard, sumOf } from "@/domain/stats";
+import type { AppData, Item, Kind } from "@/domain/types";
+import { addEntry, deleteEntry, deletePurchase, setCategoryEssential } from "@/server/actions";
+import { ImportSection } from "./ImportSection";
+
+type SheetKind = "new" | "import" | "categories" | null;
+
+export function Entries({ data, type }: { data: AppData; type: Kind }) {
+  const { month, person } = useView();
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const all = byPerson(allItems(data), person).filter((x) => x.type === type && x.month === month);
+  const { ids, active, list } = filterByCategory(all, chosen);
+  const { direct, cards } = splitByCard(list);
+  const options = data.categories.filter((c) => ids.includes(c.id)).map((c) => ({ value: c.id, label: c.name }));
+  const noun = type === "in" ? "entrada" : "saída";
+  const title = type === "in" ? "Entradas" : "Saídas";
+  const newLabel = `Nova ${noun}`;
+  const openNew = () => setSheet("new");
+
+  return (
+    <>
+      <section className={panelCls} aria-labelledby="lista-titulo">
+        <PanelHead id="lista-titulo" title={`${title} de ${longMonth(month).toLowerCase()}`}
+          sub={active === null ? plural(all.length, "lançamento", "lançamentos") : `${list.length} de ${plural(all.length, "lançamento", "lançamentos")}, filtrando por categoria. Total do mês: ${money(sumOf(all))}`}>
+          <span className={cx(numCls, "text-[32px] leading-tight max-md:text-[28px]")}>{money(sumOf(list))}</span>
+        </PanelHead>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={cx(btn.primary, "max-md:hidden")} onClick={openNew}><Icon name="plus" />{newLabel}</button>
+          {type === "out" && <button type="button" className={btn.base} onClick={() => setSheet("import")}><Icon name="upload" />Importar arquivo</button>}
+          {type === "out" && <button type="button" className={btn.base} onClick={() => setSheet("categories")}><Icon name="tag" />Categorias essenciais</button>}
+        </div>
+        {options.length > 1 && (
+          <Chips label="Filtrar por categoria" hideLabel options={[{ value: 0, label: "Todas" }, ...options]} value={active ?? 0} onChange={(id) => setChosen(id || null)} />
+        )}
+        {!all.length && (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong/60 px-4 py-8 text-center text-muted">
+            <span>Nada lançado neste mês.</span>
+            <button type="button" className={btn.primary} onClick={openNew}><Icon name="plus" />{newLabel}</button>
+          </div>
+        )}
+        {direct.length > 0 && <ul className="-my-2">{direct.map((x) => <Row key={`e${x.entryId}`} item={x} data={data} />)}</ul>}
+        {cards.map((g) => (
+          <details key={g.cardId} className="group/card rounded-2xl border border-line/80 bg-surface-2/50">
+            <summary className="flex min-h-16 items-center gap-3 rounded-2xl px-3.5 py-2 hover:bg-ink/4">
+              <span className="grid size-9 flex-none place-items-center rounded-xl bg-brand-soft text-brand"><Icon name="card" /></span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="line-clamp-2 font-semibold">{data.cards.find((c) => c.id === g.cardId)?.name}</span>
+                <span className="text-[13px] text-muted">{plural(g.items.length, "compra nesta fatura", "compras nesta fatura")}</span>
+              </span>
+              <span className="font-semibold whitespace-nowrap">{money(g.cents)}</span>
+              <Icon name="down" className="size-5 flex-none text-muted transition-transform group-open/card:rotate-180" />
+            </summary>
+            <ul className="px-3.5 pb-1">{g.items.map((x) => <Row key={`p${x.purchaseId}-${x.installment}`} item={x} data={data} />)}</ul>
+          </details>
+        ))}
+      </section>
+
+      {type === "in" && <RecentIncome data={data} />}
+
+      {/* no celular, a ação principal fica sobre a barra de abas */}
+      <button type="button" onClick={openNew}
+        className={cx(btn.primary, "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-20 min-h-13 rounded-full px-5 shadow-[0_12px_28px_-10px_var(--color-brand)] md:hidden")}>
+        <Icon name="plus" />{newLabel}
+      </button>
+
+      <Sheet open={sheet === "new"} onClose={() => setSheet(null)} title={newLabel}>
+        <EntryForm data={data} type={type} onDone={() => setSheet(null)} />
+      </Sheet>
+      {type === "out" && (
+        <>
+          <Sheet open={sheet === "import"} onClose={() => setSheet(null)} title="Importar gastos">
+            <ImportSection data={data} />
+          </Sheet>
+          <Sheet open={sheet === "categories"} onClose={() => setSheet(null)} title="Categorias essenciais">
+            <EssentialPicker data={data} />
+          </Sheet>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Linha das entradas do ano do mês aberto, de janeiro a dezembro. Tocar num ponto abre o mês. */
+function RecentIncome({ data }: { data: AppData }) {
+  const { month, setMonth, person } = useView();
+  const now = monthIndex(data.today);
+  const year = Math.floor(month / 12);
+  const list = monthsFrom(year * 12, 12);
+  // mês que ainda não chegou e não tem entrada fica sem ponto, em vez de parecer zero
+  const values = monthTotals(byPerson(allItems(data), person), "in", list).map((v, i) => (list[i] > now && !v ? null : v));
+  if (!values.some(Boolean)) return null;
+  return (
+    <section className={panelCls} aria-labelledby="ano-entradas">
+      <PanelHead id="ano-entradas" title={`Quanto entrou em ${year}`} sub="Mês a mês. Toque num mês para abri-lo." />
+      <LineChart labels={list.map(monthName)} height={220} minWidth={560}
+        selected={list.indexOf(month)} onSelect={(i) => setMonth(list[i])}
+        describe={(i) => `${longMonth(list[i])}: ${values[i] === null ? "sem lançamentos" : money(values[i])}`}
+        series={[{ label: "Entradas", color: "var(--color-in)", values, dots: true, pointLabels: true, hideFromLegend: true }]} />
+    </section>
+  );
+}
+
+function Row({ item, data }: { item: Item; data: AppData }) {
+  const { pending, error, run } = useAction();
+  const category = data.categories.find((c) => c.id === item.categoryId)?.name;
+  const who = data.users.find((u) => u.id === item.userId)?.name;
+  const parcel = item.cardId && item.installments! > 1 ? `parcela ${item.installment} de ${item.installments}` : null;
+  const action = item.entryId
+    ? <Confirm className={btn.quiet} label={`Excluir ${item.name}`} confirm="Excluir?" disabled={pending} onConfirm={() => run(() => deleteEntry(item.entryId!))}><Icon name="trash" /></Confirm>
+    : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={item.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(item.purchaseId!))}><Icon name="trash" /></Confirm>;
+  return (
+    <ItemRow name={item.name} value={money(item.cents)} action={action}
+      meta={<>{category && <span className={tagCls}>{category}</span>}<span>{who}</span>{parcel && <span>{parcel}</span>}</>}>
+      <ErrorText>{error}</ErrorText>
+    </ItemRow>
+  );
+}
+
+/** Liga e desliga "essencial" em cada categoria de saída. */
+function EssentialPicker({ data }: { data: AppData }) {
+  const { notify } = useView();
+  const { pending, error, run } = useAction();
+  const list = data.categories.filter((c) => c.type === "out");
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-muted">
+        Os gastos nas categorias essenciais aparecem na visão geral do mês: quanto levam do limite de gastos e quanto sobra para o resto.
+      </p>
+      <ul className="-my-2">
+        {list.map((c) => (
+          <li key={c.id} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+            <span id={`cat-${c.id}`} className="font-semibold">{c.name}</span>
+            <Switch checked={c.essential} labelledBy={`cat-${c.id}`} disabled={pending} compact
+              onChange={() => run(() => setCategoryEssential(c.id, !c.essential), () => notify(c.essential ? `${c.name} deixou de ser essencial` : `${c.name} agora é essencial`))} />
+          </li>
+        ))}
+      </ul>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+function EntryForm({ data, type, onDone }: { data: AppData; type: Kind; onDone: () => void }) {
+  const { month, setMonth, notify } = useView();
+  const categories = data.categories.filter((c) => c.type === type);
+  const form = useZodForm(entrySchema, { name: "", amount: "", month: monthIso(month), repeat: "1", categoryId: categories[0]?.id });
+  const { control, handleSubmit, formState: { isSubmitting } } = form;
+  const [when, repeat] = useWatch({ control, name: ["month", "repeat"] });
+  const times = Number(repeat);
+  const first = isMonth(when) ? monthIndex(when) : null;
+  const noun = type === "in" ? "entrada" : "saída";
+
+  const submit = handleSubmit((v) => settle(form, addEntry({ type, ...v }), () => {
+    const start = monthIndex(v.month);
+    setMonth(start);
+    notify(v.repeat > 1
+      ? `${v.repeat} ${noun}s lançadas, de ${shortMonth(start)} a ${shortMonth(start + v.repeat - 1)}`
+      : `${noun[0].toUpperCase()}${noun.slice(1)} lançada em ${longMonth(start).toLowerCase()}`);
+    onDone();
+  }));
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <TextInput control={control} name="name" label="Nome" maxLength={80} placeholder={type === "in" ? "Ex.: Salário…" : "Ex.: Conta de luz…"} />
+      <MoneyInput control={control} name="amount" label="Valor (R$)" />
+      <div className={fieldsRow}>
+        <MonthInput control={control} name="month" label="Mês" />
+        <TextInput control={control} name="repeat" label="Repetir por quantos meses" inputMode="numeric" maxLength={2}
+          hint={first !== null && Number.isInteger(times) && times > 1 && times <= 60 ? `De ${shortMonth(first)} até ${shortMonth(first + times - 1)}, com o mesmo valor em cada mês.` : undefined} />
+      </div>
+      <CategoryInput control={control} name="categoryId" type={type} categories={data.categories} />
+      <FormError form={form} />
+      <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : type === "in" ? "Lançar entrada" : "Lançar saída"}</button>
+    </form>
+  );
+}
