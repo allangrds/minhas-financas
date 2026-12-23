@@ -1,0 +1,41 @@
+name: Ideia
+description: Sugerir uma melhoria ou funcionalidade nova
+title: "[Ideia] "
+labels: ["ideia"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por sugerir! Não cole valores, nomes ou capturas com dados financeiros reais: use dados fictícios.
+
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema você quer resolver?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solucao
+    attributes:
+      label: Como você imagina a solução?
+      description: Opcional. Uma ideia sem solução pronta também é útil.
+
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde no app?
+      options:
+        - Visão geral
+        - Entradas
+        - Saídas
+        - Cartões
+        - Metas
+        - Categorias
+        - Outro
+
+  - type: textarea
+    id: contorno
+    attributes:
+      label: Como você contorna isso hoje?
+      description: Opcional.

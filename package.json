@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "next dev -p 3080",
     "build": "next build",
+    "lint": "eslint . && ! git ls-files '*.js' '*.jsx' | grep -q .",
     "start": "next start -H 0.0.0.0 -p 3080",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "user:add": "tsx scripts/user-add.ts",
+    "user:add": "tsx scripts/user_add.ts",
     "backup": "tsx scripts/backup.ts"
   },
   "dependencies": {
@@ -32,6 +33,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.3",
+    "eslint-plugin-check-file": "^3.3.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9",
     "vitest": "^4"

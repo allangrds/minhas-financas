@@ -41,15 +41,15 @@ export function TextInput<T extends FieldValues>({ control, name, ...props }: Bo
 
 export function MoneyInput<T extends FieldValues>({ control, name, label, hint }: Bound<T> & { label: string; hint?: React.ReactNode }) {
   const { field, fieldState } = useController({ control, name });
-  return <MoneyField label={label} hint={hint} name={field.name} ref={field.ref} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} error={fieldState.error?.message} />;
+  return <MoneyField label={label} hint={hint} name={field.name} ref={(el) => field.ref(el)} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} error={fieldState.error?.message} />;
 }
 
 export function MonthInput<T extends FieldValues>({ control, name, label, optional }: Bound<T> & { label: string; optional?: boolean }) {
   const { field, fieldState } = useController({ control, name });
-  return <MonthField label={label} optional={optional} ref={field.ref} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} error={fieldState.error?.message} />;
+  return <MonthField label={label} optional={optional} ref={(el) => field.ref(el)} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} error={fieldState.error?.message} />;
 }
 
 export function CategoryInput<T extends FieldValues>({ control, name, type, categories }: Bound<T> & { type: Kind; categories: Category[] }) {
   const { field, fieldState } = useController({ control, name });
-  return <CategoryPicker type={type} categories={categories} ref={field.ref} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
+  return <CategoryPicker type={type} categories={categories} ref={(el) => field.ref(el)} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />;
 }

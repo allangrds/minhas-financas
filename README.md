@@ -122,8 +122,9 @@ Mudanças no código só chegam à produção com `make up`. O `docker compose u
 |---|---|
 | `make dev` | sobe em modo de desenvolvimento, com recarga automática |
 | `make test` | roda os testes |
+| `make lint` | confere as regras do código (ESLint; só TypeScript) |
 | `make typecheck` | confere os tipos |
-| `make check` | tipos + testes (rode antes de `make up`) |
+| `make check` | lint + tipos + testes (rode antes de `make up`) |
 | `make db-generate` | gera a migração depois de mudar `src/db/schema.ts` |
 | `make up` | constrói e sobe a versão final (também atualiza) |
 
@@ -150,7 +151,7 @@ Mudou `src/db/schema.ts`? Rode `make db-generate` e confira o SQL gerado em `dri
 
 ## Contribuir
 
-Contribuições são bem-vindas. O fluxo é:
+Contribuições são bem-vindas. Para sugerir uma ideia ou reportar um bug, [abra uma issue](https://github.com/allangrds/financas-pessoais/issues/new/choose). Para código, o fluxo é:
 
 1. Crie uma branch a partir da `main` (ou um fork).
 2. **Escreva o teste antes do código (TDD).** Vale para funcionalidade, correção e refatoração:
@@ -160,7 +161,7 @@ Contribuições são bem-vindas. O fluxo é:
 3. Correção de bug começa com um teste que reproduz o bug.
 4. Não apague, pule nem afrouxe um teste para ele passar. Se a regra mudou, mude o teste primeiro e explique o porquê.
 5. Cubra os casos de borda que se aplicarem: dinheiro (zero, negativo, centavos, divisão com resto), datas (virada de ano, 29/02, dias 29–31), listas (vazia, um item, muitos, nomes com acento e maiúsculas), exclusão (item em uso), acesso (sem sessão é recusado) e banco (migração preserva dados).
-6. Rode `make check` e confirme que passa sem falhas.
+6. Rode `make check` e confirme que passa sem falhas. O CI roda typecheck, build, lint e testes em todo pull request.
 7. Se algo só puder ser conferido visualmente, confira no computador e no celular (390 px) e diga isso na descrição.
 8. Abra o pull request explicando o que mudou e por quê.
 

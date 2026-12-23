@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { Icon } from "./Icon";
+import { Icon } from "./icon";
 import { btn, cx } from "./ui";
 
 /**

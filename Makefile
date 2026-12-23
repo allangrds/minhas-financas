@@ -8,7 +8,7 @@ DEV_PORT := 3081
 PROD_DB  := data/financas.db
 
 .DEFAULT_GOAL := help
-.PHONY: down remove-all help install dev test typecheck check db-generate up stop restart status logs user backup ip no-sleep sleep
+.PHONY: down remove-all help install dev test lint typecheck check db-generate up stop restart status logs user backup ip no-sleep sleep
 
 help: ## Mostra esta lista
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -27,10 +27,13 @@ dev: node_modules ## Sobe com recarga automática em http://localhost:3081 (mesm
 test: node_modules ## Roda os testes
 	npm test
 
+lint: node_modules ## Confere o estilo e as regras do código
+	npm run -s lint
+
 typecheck: node_modules ## Confere os tipos
 	npm run -s typecheck
 
-check: typecheck test ## Tipos + testes (antes de atualizar a versão final)
+check: lint typecheck test ## Lint + tipos + testes (antes de atualizar a versão final)
 
 db-generate: node_modules ## Gera a migração depois de mudar src/db/schema.ts
 	npm run db:generate
