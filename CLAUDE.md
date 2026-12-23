@@ -30,6 +30,22 @@ Um comportamento deve ser coberto na camada mais baixa que o exprima. Não repit
 - Regra de negócio fica em `src/domain/` (funções puras) ou `src/server/ops.ts` (banco em memória), para ser testável. Tela não faz conta.
 - Se algo não der para testar automaticamente (ex.: só visual), diga isso ao entregar e como foi conferido (computador e celular, 390px).
 
+## Mensagens de commit
+
+Seguem o [Conventional Commits](https://www.conventionalcommits.org/pt-br/) e são conferidas pelo commitlint no CI, em todo pull request.
+
+```
+tipo(escopo opcional): descrição
+
+corpo opcional: o que mudou e por quê
+```
+
+- **Tipos:** `feat` (funcionalidade), `fix` (correção), `refactor`, `test`, `docs`, `style`, `perf`, `build`, `ci`, `chore`, `revert`.
+- Descrição em português, começando com minúscula, sem ponto final; a primeira linha tem até 100 caracteres, e cada linha do corpo também.
+- Mudança que quebra compatibilidade: `!` depois do tipo (`feat!:`) e o rodapé `BREAKING CHANGE:`.
+- Exemplos: `feat(metas): permitir data alvo`, `fix: não deixar o guardado negativo`.
+- Para conferir antes de enviar: `npx commitlint --from origin/main`.
+
 ## Casos de borda a cobrir (os que se aplicarem)
 
 - **Dinheiro:** vazio, zero, negativo, texto, centavos, valor enorme, divisão com resto (soma das parcelas = total).

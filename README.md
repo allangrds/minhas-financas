@@ -163,7 +163,8 @@ Contribuições são bem-vindas. Para sugerir uma ideia ou reportar um bug, [abr
 5. Cubra os casos de borda que se aplicarem: dinheiro (zero, negativo, centavos, divisão com resto), datas (virada de ano, 29/02, dias 29–31), listas (vazia, um item, muitos, nomes com acento e maiúsculas), exclusão (item em uso), acesso (sem sessão é recusado) e banco (migração preserva dados).
 6. Rode `make check` e confirme que passa sem falhas. O CI roda typecheck, build, lint e testes em todo pull request.
 7. Se algo só puder ser conferido visualmente, confira no computador e no celular (390 px) e diga isso na descrição.
-8. Abra o pull request explicando o que mudou e por quê.
+8. Escreva os commits no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat: ...`, `fix: ...`); o CI confere com o commitlint.
+9. Abra o pull request explicando o que mudou e por quê.
 
 As regras completas estão em `CLAUDE.md`. Como este projeto usa o Next.js 16, que tem mudanças em relação às versões anteriores, consulte `AGENTS.md` e a documentação em `node_modules/next/dist/docs/` antes de mexer em rotas e convenções.
 
