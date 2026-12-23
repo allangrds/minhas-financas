@@ -7,10 +7,11 @@ import type { User } from "@/domain/types";
 import { logout } from "@/server/actions";
 import { Icon, Logo, type IconName } from "./icon";
 import { btn, cx, Segmented } from "./ui";
+import { must } from "@/domain/must";
 
 type View = { month: number; setMonth: (m: number) => void; person: number | null; notify: (message: string) => void };
 const ViewContext = createContext<View | null>(null);
-export const useView = () => useContext(ViewContext)!;
+export const useView = () => must(useContext(ViewContext), "useView fora do Shell.");
 
 // [rota, nome, nome curto na barra do celular, ícone]
 const TABS: [string, string, string, IconName][] = [
@@ -74,7 +75,7 @@ export function Shell({ me, people, now, children }: { me: User; people: User[];
             </div>
             {people.length > 1 && (
               <Segmented label="Filtrar por pessoa" value={person} onChange={setPerson} className="max-md:w-full"
-                options={[{ value: null, label: "Todos" }, ...people.map((p) => ({ value: p.id as number | null, label: p.name }))]} />
+                options={[{ value: null, label: "Todos" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
             )}
             {month !== now && <button type="button" className={cx(btn.base, "min-h-9 w-full md:hidden")} onClick={() => setMonth(now)}>Voltar para o mês atual</button>}
           </div>

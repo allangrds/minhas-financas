@@ -2,7 +2,7 @@ export function niceScale(min: number, max: number, parts = 4) {
   const top = Math.max(max, 1000);
   const raw = (top - min) / parts;
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= raw)!;
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= raw) ?? 10 * mag;
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(top / step) * step;
   const ticks: number[] = [];

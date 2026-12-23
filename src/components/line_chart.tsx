@@ -56,7 +56,7 @@ export function LineChart({ labels, series, height = 260, minWidth = 600, select
     onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === "mouse") setHover(null); },
     onPointerDown: () => setHover(i),
     onFocus: () => setHover(i),
-    onBlur: (e: React.FocusEvent) => { if (!plot.current?.contains(e.relatedTarget as Node)) setHover(null); },
+    onBlur: (e: React.FocusEvent) => { if (!plot.current?.contains(e.relatedTarget)) setHover(null); },
   });
   return (
     <>
@@ -102,7 +102,7 @@ export function LineChart({ labels, series, height = 260, minWidth = 600, select
                           <span className="w-3 border-t-[3px]" style={{ borderColor: s.color, borderTopStyle: s.dash ? "dashed" : "solid" }} />
                           {s.label.replace(/\s*\(.*\)$/, "").split(":")[0]}
                         </span>
-                        <span className="font-semibold">{money(s.values[hover]!)}</span>
+                        <span className="font-semibold">{money(s.values[hover])}</span>
                       </span>
                     ))}
                   </div>

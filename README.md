@@ -122,7 +122,7 @@ Mudanças no código só chegam à produção com `make up`. O `docker compose u
 |---|---|
 | `make dev` | sobe em modo de desenvolvimento, com recarga automática |
 | `make test` | roda os testes |
-| `make lint` | confere as regras do código (ESLint; só TypeScript) |
+| `make lint` | confere as regras do código (ESLint com tipos estritos, acessibilidade, Drizzle e Vitest; só TypeScript) |
 | `make typecheck` | confere os tipos |
 | `make check` | lint + tipos + testes (rode antes de `make up`) |
 | `make db-generate` | gera a migração depois de mudar `src/db/schema.ts` |

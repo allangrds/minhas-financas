@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../db";
 import { users } from "../db/schema";
 import * as ops from "./ops";
+import { must } from "../domain/must";
 import { parcels } from "../domain/cards";
 import { monthIndex } from "../domain/format";
 import { limitFor } from "../domain/limits";
@@ -9,7 +10,7 @@ import { limitFor } from "../domain/limits";
 let db: Db;
 let me: number;
 const load = () => ops.loadData(db, me, "2026-12-22");
-const outCategory = () => load().categories.find((c) => c.type === "out")!.id;
+const outCategory = () => must(load().categories.find((c) => c.type === "out")).id;
 
 beforeEach(() => {
   db = openDb(":memory:");
@@ -23,38 +24,38 @@ describe("operações", () => {
   });
   it("marca e desmarca uma categoria de saída como essencial", () => {
     const id = outCategory();
-    expect(load().categories.every((c) => c.essential === false)).toBe(true);
+    expect(load().categories.map((c) => c.essential)).toEqual(Array(8).fill(false));
     ops.setCategoryEssential(db, id, true);
-    expect(load().categories.find((c) => c.id === id)!.essential).toBe(true);
+    expect(must(load().categories.find((c) => c.id === id)).essential).toBe(true);
     ops.setCategoryEssential(db, id, false);
-    expect(load().categories.find((c) => c.id === id)!.essential).toBe(false);
-    const inCategory = load().categories.find((c) => c.type === "in")!.id;
+    expect(must(load().categories.find((c) => c.id === id)).essential).toBe(false);
+    const inCategory = must(load().categories.find((c) => c.type === "in")).id;
     expect(() => ops.setCategoryEssential(db, inCategory, true)).toThrow("saída");
     expect(() => ops.setCategoryEssential(db, 9999, true)).toThrow("saída");
   });
   it("categoria criada depois começa como não essencial", () => {
     const id = ops.addCategory(db, "out", "Farmácia");
-    expect(load().categories.find((c) => c.id === id)!.essential).toBe(false);
+    expect(must(load().categories.find((c) => c.id === id)).essential).toBe(false);
   });
   it("renomeia uma categoria e mantém os lançamentos nela", () => {
     const id = outCategory();
     ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: id, userId: me });
     ops.renameCategory(db, id, "  Casa e contas ");
-    expect(load().categories.find((c) => c.id === id)!.name).toBe("Casa e contas");
+    expect(must(load().categories.find((c) => c.id === id)).name).toBe("Casa e contas");
     expect(load().entries[0].categoryId).toBe(id);
     ops.renameCategory(db, id, "casa e contas");
-    expect(load().categories.find((c) => c.id === id)!.name).toBe("casa e contas");
+    expect(must(load().categories.find((c) => c.id === id)).name).toBe("casa e contas");
   });
   it("não renomeia para vazio, longo, repetido no mesmo tipo ou categoria que não existe", () => {
     const [a, b] = load().categories.filter((c) => c.type === "out");
-    const income = load().categories.find((c) => c.type === "in")!;
+    const income = must(load().categories.find((c) => c.type === "in"));
     expect(() => ops.renameCategory(db, a.id, " ")).toThrow("até 40");
     expect(() => ops.renameCategory(db, a.id, "x".repeat(41))).toThrow("até 40");
     expect(() => ops.renameCategory(db, a.id, b.name.toUpperCase())).toThrow("Já existe");
     expect(() => ops.renameCategory(db, 9999, "Nova")).toThrow("não encontrada");
     ops.renameCategory(db, income.id, a.name);
-    expect(load().categories.find((c) => c.id === income.id)!.name).toBe(a.name);
-    expect(load().categories.find((c) => c.id === a.id)!.name).toBe(a.name);
+    expect(must(load().categories.find((c) => c.id === income.id)).name).toBe(a.name);
+    expect(must(load().categories.find((c) => c.id === a.id)).name).toBe(a.name);
   });
   const pctOf = (month: string) => limitFor(load().limitPct, load().limitChanges, monthIndex(month));
   const setPct = (pct: number, month: string, now = "2026-12") => ops.setLimitPct(db, pct, month, now);
@@ -109,11 +110,11 @@ describe("operações", () => {
     );
   });
   it("repete entradas também, até 60 meses", () => {
-    const categoryId = load().categories.find((c) => c.type === "in")!.id;
+    const categoryId = must(load().categories.find((c) => c.type === "in")).id;
     ops.addEntry(db, { type: "in", name: "Salário", cents: 100, month: "2026-12", categoryId, userId: me, repeat: 60 });
     const list = load().entries;
     expect(list).toHaveLength(60);
-    expect(list.at(-1)!.month).toBe(monthIndex("2031-11"));
+    expect(must(list.at(-1)).month).toBe(monthIndex("2031-11"));
   });
   it.each([0, -1, 1.5, 61, NaN, "3" as unknown as number])("recusa repetir por %s meses sem gravar nada", (repeat) => {
     expect(() => ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: me, repeat })).toThrow("1 a 60");
@@ -148,10 +149,10 @@ describe("operações", () => {
     const report = ops.importExpenses(db, JSON.stringify([{ nome: "Ração", valor: 95, mes: "2026-12", categoria: "Pets" }, { nome: "x" }]), me);
     expect(report).toMatchObject({ count: 1, createdCategories: ["Pets"], month: "2026-12" });
     expect(report.errors).toHaveLength(1);
-    ops.undoImport(db, report.importId!);
+    ops.undoImport(db, must(report.importId));
     expect(load().entries).toEqual([]);
     expect(load().categories.some((c) => c.name === "Pets")).toBe(false);
-    expect(() => ops.undoImport(db, report.importId!)).toThrow();
+    expect(() => ops.undoImport(db, must(report.importId))).toThrow();
   });
 });
 
@@ -163,7 +164,7 @@ describe("saída lançada", () => {
 });
 
 describe("editar", () => {
-  const inCategory = () => load().categories.find((c) => c.type === "in")!.id;
+  const inCategory = () => must(load().categories.find((c) => c.type === "in")).id;
   it("edita um lançamento sem trocar tipo nem responsável", () => {
     const other = db.insert(users).values({ username: "k", name: "Kamila", passwordHash: "x" }).returning().get().id;
     ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: other });
@@ -248,5 +249,18 @@ describe("editar", () => {
     expect(() => ops.updateMove(db, retirada.id, { cents: 50, month: "2027-01", withdraw: false }, "2026-12")).toThrow("até o mês atual");
     expect(() => ops.updateMove(db, retirada.id, { cents: 0, month: "2026-12", withdraw: false }, "2026-12")).toThrow("maior que zero");
     expect(() => ops.updateMove(db, 9999, { cents: 10, month: "2026-12", withdraw: false }, "2026-12")).toThrow("não encontrado");
+  });
+});
+
+describe("entrada adulterada (a tela não é confiável)", () => {
+  it("recusa tipo que não é entrada nem saída", () => {
+    const type = "outro" as "in";
+    expect(() => ops.addCategory(db, type, "X")).toThrow("Tipo inválido.");
+    expect(() => ops.addEntry(db, { type, name: "X", cents: 1, month: "2026-12", categoryId: outCategory(), userId: me })).toThrow("Tipo inválido.");
+  });
+  it("só marca como essencial com o booleano verdadeiro", () => {
+    const id = outCategory();
+    ops.setCategoryEssential(db, id, "false");
+    expect(load().categories.find((c) => c.id === id)).toMatchObject({ essential: false });
   });
 });

@@ -12,7 +12,7 @@ export function compact(cents: number) {
 }
 
 /** Aceita "1.234,56", "1234,56", "1234.56" e "R$ 10". Devolve centavos ou null se não for positivo. */
-export function parseMoney(input: string): number | null {
+export function parseMoney(input: unknown): number | null {
   let t = String(input).replace(/R\$|\s/g, "");
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");

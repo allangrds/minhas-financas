@@ -59,9 +59,15 @@ export const setLimitPct = async (pct: number, month: string) => run((db) => ops
 export const importExpenses = async (raw: string) => run((db, userId) => ops.importExpenses(db, raw, userId));
 export const undoImport = async (id: number) => run((db) => ops.undoImport(db, id));
 
+/** Campo de texto do formulário; arquivo ou ausente contam como vazio. */
+const formText = (form: FormData, key: string) => {
+  const value = form.get(key);
+  return typeof value === "string" ? value : "";
+};
+
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
-  const username = String(form.get("username") ?? "").trim().toLowerCase().slice(0, 40);
-  const password = String(form.get("password") ?? "").slice(0, 200);
+  const username = formText(form, "username").trim().toLowerCase().slice(0, 40);
+  const password = formText(form, "password").slice(0, 200);
   if (limit.blocked(username)) return "Muitas tentativas. Espere 15 minutos e tente de novo.";
   const user = getDb().select().from(users).where(eq(users.username, username)).get();
   // o hash falso mantém o tempo de resposta parecido quando o usuário não existe

@@ -14,6 +14,7 @@ import {
   topCardSpends, yearOverview, yearTotals, type HomeView,
 } from "@/domain/stats";
 import type { AppData, Item } from "@/domain/types";
+import { must } from "@/domain/must";
 
 // cores dos gráficos de categoria: 8 posições validadas, nos dois temas; da 9ª em diante somam em "Outras"
 const PALETTE = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--color-c${n})`);
@@ -439,7 +440,7 @@ function GoalsSection({ data, year, now }: { data: AppData; year: number; now: n
         const saved = savedByMonth(g, data.moves, range);
         const values = range.map((m, i) => (m >= begin && m <= now ? saved[i] : null));
         const eta = info.need === 0 ? "Objetivo alcançado" : info.arrival === null ? "Sem previsão: a média recente não é positiva"
-          : `Pela média: ${months(info.need!)}, chega em ${shortMonth(info.arrival)}` + (g.due === null ? ""
+          : `Pela média: ${months(must(info.need))}, chega em ${shortMonth(info.arrival)}` + (g.due === null ? ""
             : info.arrival > g.due ? `, ${months(info.arrival - g.due)} depois da data` : info.arrival < g.due ? `, ${months(g.due - info.arrival)} antes da data` : ", na data");
         return (
           <div key={g.id} className="flex flex-col gap-2 border-t border-line pt-4 first-of-type:border-t-0 first-of-type:pt-0">
@@ -447,7 +448,7 @@ function GoalsSection({ data, year, now }: { data: AppData; year: number; now: n
             <div className={subCls}>{money(info.saved)} de {money(g.target)}</div>
             <LineChart
               labels={range.map(monthName)} height={160} minWidth={660}
-              describe={(i) => `${longMonth(range[i])}: ${values[i] === null ? "sem dados" : money(values[i]!)}`}
+              describe={(i) => `${longMonth(range[i])}: ${values[i] === null ? "sem dados" : money(values[i])}`}
               series={[
                 { label: "Guardado", color: "var(--color-brand)", values, dots: true, pointLabels: true },
                 { label: `Objetivo: ${money(g.target)}`, color: "var(--color-ink)", dash: "7 5", values: range.map(() => g.target) },

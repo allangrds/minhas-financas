@@ -396,3 +396,29 @@ describe("limite mês a mês", () => {
     expect([inv[0].limit, inv[1].limit]).toEqual([7000, 5000]);
   });
 });
+
+describe("importação: campos que não são texto nem número", () => {
+  const plan = (item: object) => planImport(JSON.stringify([item]), { cards: [{ id: 1, name: "Azul", closeDay: 10, dueDay: 17 }], me: 1 });
+  const base = { nome: "Pão", valor: 10, mes: "2026-12" };
+
+  it("recusa nome que é objeto ou lista, em vez de gravar [object Object]", () => {
+    for (const nome of [{}, ["a"], true])
+      expect(plan({ ...base, nome })).toEqual({ rows: [], errors: ["Item 1: sem nome"] });
+  });
+  it("categoria que é objeto cai em Outros", () => {
+    expect(plan({ ...base, categoria: {} })).toMatchObject({ rows: [{ category: "Outros" }] });
+  });
+  it("nome e categoria numéricos continuam aceitos", () => {
+    expect(plan({ ...base, nome: 7, categoria: 8 })).toMatchObject({ rows: [{ name: "7", category: "8" }] });
+  });
+  it("valor em lista é inválido", () => {
+    expect(plan({ ...base, valor: [10] })).toEqual({ rows: [], errors: ["Item 1 (Pão): valor inválido"] });
+  });
+});
+
+describe("parseMoney com entrada que não é texto", () => {
+  it("devolve null em vez de quebrar", () => {
+    expect(parseMoney(undefined)).toBeNull();
+    expect(parseMoney(null)).toBeNull();
+  });
+});

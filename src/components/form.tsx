@@ -19,20 +19,28 @@ export function useZodForm<I extends FieldValues, O>(schema: z.ZodType<O, I>, de
 const NO_ANSWER = "Sem resposta do app. Confira a conexão e tente de novo.";
 
 /** Chama a Server Action; se ela recusar, a mensagem aparece no formulário. */
-export async function settle<T>(form: UseFormReturn<any, any, any>, call: Promise<Result<T>>, onOk: (data: T) => void) { // eslint-disable-line @typescript-eslint/no-explicit-any
+export async function settle<T>(form: UseFormReturn<any, any, any>, call: Promise<Result<T>>, onOk: (data: T) => void) { // eslint-disable-line @typescript-eslint/no-explicit-any -- aceita qualquer formulário: o tipo dos campos não importa aqui
   const result = await call.catch(() => null);
-  if (!result) return form.setError("root.server", { message: NO_ANSWER });
-  if (!result.ok) return form.setError("root.server", { message: result.error });
+  if (!result) {
+    form.setError("root.server", { message: NO_ANSWER });
+    return;
+  }
+  if (!result.ok) {
+    form.setError("root.server", { message: result.error });
+    return;
+  }
   onOk(result.data);
 }
 
 /** Erro que veio do servidor (ex.: sem conexão, regra que só o banco conhece). */
-export function FormError({ form }: { form: UseFormReturn<any, any, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const message = form.formState.errors.root?.server?.message;
+export function FormError({ form }: { form: UseFormReturn<any, any, any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any -- aceita qualquer formulário: só lê o erro geral
+  // o tipo do react-hook-form diz que `server` sempre existe quando há `root`, o que não é verdade
+  const root: Partial<Record<string, { message?: string }>> | undefined = form.formState.errors.root;
+  const message = root?.server?.message;
   return message ? <div role="alert" className="rounded-xl bg-neg-soft px-3.5 py-3 text-sm font-medium text-neg">{message}</div> : null;
 }
 
-type Bound<T extends FieldValues> = { control: Control<T, any, any>; name: FieldPath<T> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Bound<T extends FieldValues> = { control: Control<T, any, any>; name: FieldPath<T> }; // eslint-disable-line @typescript-eslint/no-explicit-any -- o contexto e a saída do formulário variam
 
 export function TextInput<T extends FieldValues>({ control, name, ...props }: Bound<T> & Omit<React.ComponentProps<typeof Field>, "name" | "value" | "onChange" | "onBlur" | "ref" | "error">) {
   const { field, fieldState } = useController({ control, name });

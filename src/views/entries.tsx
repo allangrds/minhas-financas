@@ -15,6 +15,7 @@ import type { AppData, Entry, Item, Kind, Purchase } from "@/domain/types";
 import { addEntry, deleteEntry, deletePurchase, setCategoryEssential, updateEntry } from "@/server/actions";
 import { PurchaseForm } from "./cards";
 import { ImportSection } from "./import_section";
+import { must } from "@/domain/must";
 
 type SheetKind = { kind: "new" } | { kind: "edit"; entry: Entry } | { kind: "purchase"; purchase: Purchase } | { kind: "import" } | { kind: "categories" } | null;
 
@@ -32,8 +33,8 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
   const openNew = () => setSheet({ kind: "new" });
   const close = () => setSheet(null);
   const edit = (x: Item) => setSheet(x.entryId
-    ? { kind: "edit", entry: data.entries.find((e) => e.id === x.entryId)! }
-    : { kind: "purchase", purchase: data.purchases.find((p) => p.id === x.purchaseId)! });
+    ? { kind: "edit", entry: must(data.entries.find((e) => e.id === x.entryId)) }
+    : { kind: "purchase", purchase: must(data.purchases.find((p) => p.id === x.purchaseId)) });
   const editingCard = sheet?.kind === "purchase" ? data.cards.find((c) => c.id === sheet.purchase.cardId) : undefined;
 
   return (
@@ -128,15 +129,15 @@ function Row({ item, data, onEdit }: { item: Item; data: AppData; onEdit: (x: It
   const { pending, error, run } = useAction();
   const category = data.categories.find((c) => c.id === item.categoryId)?.name;
   const who = data.users.find((u) => u.id === item.userId)?.name;
-  const parcel = item.cardId && item.installments! > 1 ? `parcela ${item.installment} de ${item.installments}` : null;
+  const parcel = item.cardId && (item.installments ?? 1) > 1 ? `parcela ${item.installment} de ${item.installments}` : null;
   const editLabel = item.entryId ? `Editar ${item.name}` : `Editar a compra ${item.name}`;
   const action = (
     <>
       <button type="button" className={btn.edit} aria-label={editLabel} title={editLabel} onClick={() => onEdit(item)}><Icon name="edit" /></button>
       {/* no celular, excluir fica no painel de edição, para caber o nome */}
       <span className="contents max-sm:hidden">{item.entryId
-        ? <Confirm className={btn.quiet} label={`Excluir ${item.name}`} confirm="Excluir?" disabled={pending} onConfirm={() => run(() => deleteEntry(item.entryId!))}><Icon name="trash" /></Confirm>
-        : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={item.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(item.purchaseId!))}><Icon name="trash" /></Confirm>}</span>
+        ? <Confirm className={btn.quiet} label={`Excluir ${item.name}`} confirm="Excluir?" disabled={pending} onConfirm={() => run(() => deleteEntry(must(item.entryId)))}><Icon name="trash" /></Confirm>
+        : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={(item.installments ?? 1) > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(must(item.purchaseId)))}><Icon name="trash" /></Confirm>}</span>
     </>
   );
   return (
@@ -197,7 +198,7 @@ function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; e
   }));
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
       <TextInput control={control} name="name" label="Nome" maxLength={80} placeholder={type === "in" ? "Ex.: Salário…" : "Ex.: Conta de luz…"} />
       <MoneyInput control={control} name="amount" label="Valor (R$)" />
       <div className={fieldsRow}>

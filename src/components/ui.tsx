@@ -108,8 +108,8 @@ export function useAction() {
   function run<T>(action: () => Promise<Result<T>>, onOk?: (data: T) => void) {
     start(async () => {
       const result = await action().catch(() => null);
-      if (!result) return setError("Sem resposta do app. Confira a conexão e tente de novo.");
-      if (!result.ok) return setError(result.error);
+      if (!result) { setError("Sem resposta do app. Confira a conexão e tente de novo."); return; }
+      if (!result.ok) { setError(result.error); return; }
       setError("");
       onOk?.(result.data);
     });
@@ -270,7 +270,7 @@ export function CategoryPicker({ type, categories, value, onChange, error, ref }
   const list = categories.filter((c) => c.type === type);
   function add() {
     const parsed = categorySchema(list.map((c) => c.name)).safeParse({ name });
-    if (!parsed.success) return setNameError(parsed.error.issues[0].message);
+    if (!parsed.success) { setNameError(parsed.error.issues[0].message); return; }
     setNameError("");
     run(() => addCategory(type, parsed.data.name), (created) => { onChange(created); setName(""); });
   }

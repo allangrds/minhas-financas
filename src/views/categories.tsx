@@ -48,7 +48,7 @@ function AddForm({ kind, names }: { kind: Kind; names: string[] }) {
     notify(`Categoria ${name} cadastrada`);
   }));
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-2">
       <div className="flex flex-wrap items-start gap-2">
         <TextInput id={ADD_FIELD} control={control} name="name" label={kind === "out" ? "Nova categoria de saída" : "Nova categoria de entrada"}
           className="flex-[1_1_240px]" maxLength={40} placeholder="Ex.: Farmácia…" />
@@ -115,13 +115,21 @@ function RenameForm({ category: c, names, onDone }: { category: Category; names:
   const form = useZodForm(categorySchema(names, c.name), { name: c.name }, "onSubmit");
   const { control, handleSubmit, setFocus, formState: { isSubmitting } } = form;
   useEffect(() => setFocus("name", { shouldSelect: true }), [setFocus]);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Esc em qualquer campo ou botão do formulário cancela a edição
+  useEffect(() => {
+    const node = formRef.current;
+    if (!node) return;
+    const cancel = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onDone(); } };
+    node.addEventListener("keydown", cancel);
+    return () => node.removeEventListener("keydown", cancel);
+  }, [onDone]);
   const submit = handleSubmit(({ name }) => {
-    if (name === c.name) return onDone();
+    if (name === c.name) { onDone(); return; }
     return settle(form, renameCategory(c.id, name), () => { notify(`${c.name} agora se chama ${name}`); onDone(); });
   });
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2"
-      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onDone(); } }}>
+    <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-2">
       <div className="flex items-start gap-2">
         <TextInput control={control} name="name" label={`Novo nome de ${c.name}`} hideLabel className="flex-1" maxLength={40} />
         <button className={cx(btn.primary, "px-3.5")} disabled={isSubmitting}>Salvar</button>

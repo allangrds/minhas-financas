@@ -5,10 +5,13 @@ import * as t from "../db/schema";
 import { firstInvoice } from "../domain/cards";
 import { isDate, isMonth, monthIndex, monthIso, sameName } from "../domain/format";
 import { limitFor } from "../domain/limits";
+import { must } from "../domain/must";
 import { planImport } from "../domain/import";
 import type { AppData, Kind } from "../domain/types";
 
 export class Invalid extends Error {}
+// o tipo não vale em tempo de execução: o valor chega da tela e é conferido
+const KINDS: string[] = ["in", "out"];
 const check: (ok: unknown, message: string) => asserts ok = (ok, message) => { if (!ok) throw new Invalid(message); };
 
 const text = (v: unknown, what: string, max = 80) => {
@@ -24,7 +27,7 @@ const int = (v: unknown, min: number, max: number, message: string) => {
   check(Number.isInteger(v) && (v as number) >= min && (v as number) <= max, message);
   return v as number;
 };
-const month = (v: unknown) => { check(typeof v === "string" && isMonth(v), "Informe o mês."); return v as string; };
+const month = (v: unknown) => { check(typeof v === "string" && isMonth(v), "Informe o mês."); return v; };
 
 const userOk = (db: Db, id: number) => { check(db.select().from(t.users).where(eq(t.users.id, id)).get(), "Pessoa não encontrada."); return id; };
 const categoryOk = (db: Db, id: number, type: Kind, message = "Escolha uma categoria.") => {
@@ -35,7 +38,7 @@ const categoryOk = (db: Db, id: number, type: Kind, message = "Escolha uma categ
 export function loadData(db: Db, me: number, today: string): AppData {
   return {
     today, me,
-    limitPct: db.select().from(t.settings).get()!.limitPct,
+    limitPct: must(db.select().from(t.settings).get()).limitPct,
     limitChanges: db.select().from(t.limitChanges).all().map((c) => ({ month: monthIndex(c.month), pct: c.pct })),
     users: db.select({ id: t.users.id, name: t.users.name }).from(t.users).orderBy(t.users.id).all(),
     categories: db.select().from(t.categories).orderBy(t.categories.id).all(),
@@ -61,7 +64,7 @@ const entryOk = (db: Db, id: number) => {
 };
 
 export function addEntry(db: Db, i: EntryFields & { type: Kind; userId: number; repeat?: number }) {
-  check(i.type === "in" || i.type === "out", "Tipo inválido.");
+  check(KINDS.includes(i.type), "Tipo inválido.");
   const times = int(i.repeat ?? 1, 1, MAX_REPEAT, `Repita por 1 a ${MAX_REPEAT} meses.`);
   const row = { ...entryFields(db, i.type, i), type: i.type, userId: userOk(db, i.userId) };
   const first = monthIndex(row.month);
@@ -76,14 +79,14 @@ export function updateEntry(db: Db, id: number, i: EntryFields) {
 export const deleteEntry = (db: Db, id: number) => void db.delete(t.entries).where(eq(t.entries.id, id)).run();
 
 export function addCategory(db: Db, type: Kind, raw: string): number {
-  check(type === "in" || type === "out", "Tipo inválido.");
+  check(KINDS.includes(type), "Tipo inválido.");
   const name = text(raw, "o nome da categoria", 40);
   const found = db.select().from(t.categories).where(eq(t.categories.type, type)).all().find((c) => sameName(c.name, name));
   if (found) return found.id;
   return db.insert(t.categories).values({ type, name }).returning({ id: t.categories.id }).get().id;
 }
 
-export function setCategoryEssential(db: Db, id: number, essential: boolean) {
+export function setCategoryEssential(db: Db, id: number, essential: unknown) {
   categoryOk(db, id, "out", "Escolha uma categoria de saída.");
   db.update(t.categories).set({ essential: essential === true }).where(eq(t.categories.id, id)).run();
 }
@@ -104,8 +107,8 @@ export function deleteCategory(db: Db, id: number) {
   const cat = db.select().from(t.categories).where(eq(t.categories.id, id)).get();
   if (!cat) return;
   check(!categoryInUse(db, id), "Esta categoria tem lançamentos e não pode ser excluída.");
-  const count = db.select({ n: sql<number>`count(*)` }).from(t.categories).where(eq(t.categories.type, cat.type)).get()!.n;
-  check(count > 1, "Mantenha pelo menos uma categoria.");
+  const total = db.select({ n: sql<number>`count(*)` }).from(t.categories).where(eq(t.categories.type, cat.type)).get();
+  check(must(total).n > 1, "Mantenha pelo menos uma categoria.");
   db.delete(t.categories).where(eq(t.categories.id, id)).run();
 }
 
@@ -144,7 +147,7 @@ export function addPurchase(db: Db, i: PurchaseFields & { cardId: number; userId
   const card = cardOf(db, i.cardId);
   check(card, "Cartão não encontrado.");
   db.insert(t.purchases).values({ ...purchaseFields(db, i), cardId: card.id, userId: userOk(db, i.userId) }).run();
-  return monthIso(firstInvoice(card, i.date)!);
+  return monthIso(must(firstInvoice(card, i.date)));
 }
 /** Edita a compra; as parcelas são recalculadas a partir dela. Devolve o mês da primeira fatura. */
 export function updatePurchase(db: Db, id: number, i: PurchaseFields) {
@@ -152,7 +155,7 @@ export function updatePurchase(db: Db, id: number, i: PurchaseFields) {
   check(purchase, "Compra não encontrada.");
   const values = purchaseFields(db, i);
   db.update(t.purchases).set(values).where(eq(t.purchases.id, id)).run();
-  return monthIso(firstInvoice(cardOf(db, purchase.cardId)!, values.date)!);
+  return monthIso(must(firstInvoice(must(cardOf(db, purchase.cardId)), values.date)));
 }
 export const deletePurchase = (db: Db, id: number) => void db.delete(t.purchases).where(eq(t.purchases.id, id)).run();
 
@@ -175,7 +178,7 @@ export const deleteGoal = (db: Db, id: number) => void db.delete(t.goals).where(
 
 const savedIn = (db: Db, goalId: number) =>
   (db.select({ n: t.goals.initial }).from(t.goals).where(eq(t.goals.id, goalId)).get()?.n ?? 0) +
-  db.select({ n: sql<number>`coalesce(sum(cents), 0)` }).from(t.goalMoves).where(eq(t.goalMoves.goalId, goalId)).get()!.n;
+  must(db.select({ n: sql<number>`coalesce(sum(cents), 0)` }).from(t.goalMoves).where(eq(t.goalMoves.goalId, goalId)).get()).n;
 
 export function clearGoalInitial(db: Db, id: number) {
   const goal = db.select().from(t.goals).where(eq(t.goals.id, id)).get();
@@ -217,7 +220,7 @@ export function setLimitPct(db: Db, pct: number, at: string, now: string) {
   int(pct, 1, 200, "O limite vai de 1% a 200%.");
   const m = monthIndex(month(at));
   db.transaction((tx) => {
-    const base = tx.select().from(t.settings).get()!.limitPct;
+    const base = must(tx.select().from(t.settings).get()).limitPct;
     const changes = tx.select().from(t.limitChanges).all().map((c) => ({ month: monthIndex(c.month), pct: c.pct }));
     const next = monthIso(m + 1);
     if (m < monthIndex(now) && !changes.some((c) => c.month === m + 1))
