@@ -10,7 +10,7 @@ import { Bar, btn, cx, ItemRow, Notice, numCls, PanelHead, panelCls, Rank, Segme
 import { longMonth, money, monthIndex, monthName, months, plural, shortMonth } from "@/domain/format";
 import { goalInfo, savedByMonth } from "@/domain/goals";
 import {
-  allItems, balanceCount, byPerson, categoryRanking, drawnRange, essentialSummary, invoiceRows, monthSummary, monthsFrom, sumOf,
+  allItems, balanceCount, byPerson, categoryRanking, drawnRange, essentialBar, essentialSummary, invoiceRows, monthSummary, monthsFrom, sumOf,
   topCardSpends, yearOverview, yearTotals, type HomeView,
 } from "@/domain/stats";
 import type { AppData, Item } from "@/domain/types";
@@ -143,7 +143,7 @@ function Essentials({ data, items, pct }: { data: AppData; items: Item[]; pct: n
           <dl className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
             {([
               [`Essenciais${e.share !== null ? `, ${pctText(e.share)} do limite` : ""}`, money(e.spent), ""],
-              [`Resto já gasto${e.otherShare !== null ? `, ${pctText(e.otherShare)}` : ""}`, money(e.other), ""],
+              [`Resto dentro do limite${e.otherInShare !== null ? `, ${pctText(e.otherInShare)}` : ""}`, money(e.otherIn), ""],
               e.left < 0 ? ["Passou do limite em", money(-e.left), "text-neg"] : [`Sobrando${e.leftShare !== null ? `, ${pctText(e.leftShare)}` : ""}`, money(e.left), "text-pos"],
             ] as const).map(([dt, dd, tone]) => (
               <div key={dt}>
@@ -162,23 +162,27 @@ function Essentials({ data, items, pct }: { data: AppData; items: Item[]; pct: n
   );
 }
 
-/** Barra com essenciais e o resto lado a lado; quando passam do limite, a marca mostra onde ele fica. */
+/** Barra com essenciais e o resto lado a lado; o que passou do limite aparece em vermelho, depois da marca do limite. */
 function EssentialBar({ cap, spent, other }: { cap: number; spent: number; other: number }) {
-  const scale = Math.max(cap, spent + other);
-  const at = (v: number) => `${(v / scale) * 100}%`;
+  const bar = essentialBar(cap, spent, other);
+  const w = (v: number) => `${(v / bar.scale) * 100}%`;
   return (
     <div className="flex flex-col gap-2">
       <div className="relative h-3 rounded-full bg-track" aria-hidden="true">
-        <span className="absolute inset-y-0 left-0 flex gap-0.5 overflow-hidden rounded-full" style={{ width: at(spent + other) }}>
-          {spent > 0 && <span className="h-full bg-out" style={{ width: `${(spent / Math.max(1, spent + other)) * 100}%` }} />}
-          {other > 0 && <span className="h-full flex-1 bg-out/40" />}
+        <span className="absolute inset-0 flex gap-0.5 overflow-hidden rounded-full">
+          {bar.spent > 0 && <span className="h-full bg-out" style={{ width: w(bar.spent) }} />}
+          {bar.other > 0 && <span className="h-full bg-out/40" style={{ width: w(bar.other) }} />}
+          {bar.left > 0 && <span className="h-full bg-pos/40" style={{ width: w(bar.left) }} />}
+          {bar.over > 0 && <span className="h-full bg-neg" style={{ width: w(bar.over) }} />}
         </span>
-        {spent + other > cap && <span className="absolute -inset-y-1.5 w-0 border-l-2 border-dashed border-ink" style={{ left: at(cap) }} />}
+        <span className="absolute -inset-y-1.5 w-0 border-l-2 border-dashed border-ink" style={{ left: w(cap) }} />
       </div>
       <div className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-[13px] text-muted" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-out" />Essenciais</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-out/40" />Resto</span>
-        {spent + other > cap && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0 border-l-2 border-dashed border-ink" />Limite</span>}
+        {bar.left > 0 && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-pos/40" />Sobrando</span>}
+        {bar.over > 0 && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-neg" />Passou do limite</span>}
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0 border-l-2 border-dashed border-ink" />Limite</span>
       </div>
     </div>
   );

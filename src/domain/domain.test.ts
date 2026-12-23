@@ -4,7 +4,7 @@ import { linePath, niceScale } from "./chart";
 import { isDate, monthIndex, parseMoney, maskMoney } from "./format";
 import { goalInfo, savedByMonth } from "./goals";
 import { planImport } from "./import";
-import { balanceCount, categoryRanking, categoryUsage, drawnRange, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
+import { balanceCount, categoryRanking, categoryUsage, drawnRange, essentialBar, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
 import type { Item } from "./types";
 
 const m = (s: string) => monthIndex(s);
@@ -206,13 +206,13 @@ describe("gastos essenciais do mês", () => {
   const essential = new Set([1, 2]);
   const out = (cents: number, categoryId: number, month = "2026-12"): Item => ({ ...income(month, cents), type: "out", categoryId });
   it("sem lançamentos, tudo zero e sem percentual", () => {
-    expect(essentialSummary([], essential, m("2026-12"), 70)).toEqual({ cap: 0, spent: 0, share: null, other: 0, otherShare: null, left: 0, leftShare: null });
+    expect(essentialSummary([], essential, m("2026-12"), 70)).toEqual({ cap: 0, spent: 0, share: null, other: 0, otherShare: null, otherIn: 0, otherInShare: null, left: 0, leftShare: null });
   });
   it("separa essenciais e o resto; sobra o limite menos os dois", () => {
     // entrou 12.035,72; limite de 70% = 8.425,00; essenciais 6.000; resto 2.000; outro mês fica fora
     const items = [income("2026-12", 1203572), out(450000, 1), out(150000, 2), out(200000, 3), out(99999, 1, "2026-11")];
     expect(essentialSummary(items, essential, m("2026-12"), 70)).toEqual({
-      cap: 842500, spent: 600000, share: 600000 / 842500, other: 200000, otherShare: 200000 / 842500, left: 42500, leftShare: 42500 / 842500,
+      cap: 842500, spent: 600000, share: 600000 / 842500, other: 200000, otherShare: 200000 / 842500, otherIn: 200000, otherInShare: 200000 / 842500, left: 42500, leftShare: 42500 / 842500,
     });
   });
   it("com o resto, passa do limite mesmo com essenciais dentro dele", () => {
@@ -220,11 +220,47 @@ describe("gastos essenciais do mês", () => {
     const items = [income("2026-12", 1685000), out(335980, 1), out(1113054, 3)];
     expect(essentialSummary(items, essential, m("2026-12"), 50)).toMatchObject({ cap: 842500, spent: 335980, other: 1113054, left: -606534 });
   });
+  it("o resto que cabe no limite é só o que sobrou depois dos essenciais; o excesso fica de fora", () => {
+    // limite 7.260; essenciais 6.309,54; resto 10.842,34 → cabem 950,46 do resto
+    const items = [income("2026-12", 1320000), out(630954, 1), out(1084234, 3)];
+    expect(essentialSummary(items, essential, m("2026-12"), 55)).toMatchObject({ cap: 726000, otherIn: 95046, otherInShare: 95046 / 726000, left: -989188 });
+  });
+  it("essenciais acima do limite: nada do resto cabe", () => {
+    const items = [income("2026-12", 1000), out(700, 1), out(300, 3)];
+    expect(essentialSummary(items, essential, m("2026-12"), 50)).toMatchObject({ otherIn: 0, otherInShare: 0 });
+  });
   it("sem entradas no mês não há limite: os percentuais ficam vazios", () => {
-    expect(essentialSummary([out(500, 1), out(300, 3)], essential, m("2026-12"), 70)).toEqual({ cap: 0, spent: 500, share: null, other: 300, otherShare: null, left: -800, leftShare: null });
+    expect(essentialSummary([out(500, 1), out(300, 3)], essential, m("2026-12"), 70)).toEqual({ cap: 0, spent: 500, share: null, other: 300, otherShare: null, otherIn: 0, otherInShare: null, left: -800, leftShare: null });
   });
   it("nenhuma categoria essencial: tudo conta como resto", () => {
     expect(essentialSummary([income("2026-12", 1000), out(300, 1)], new Set(), m("2026-12"), 50)).toMatchObject({ spent: 0, other: 300, left: 200, leftShare: 0.4 });
+  });
+});
+
+describe("barra dos gastos essenciais", () => {
+  it("dentro do limite: nada em vermelho e a barra vai até o limite", () => {
+    expect(essentialBar(1000, 300, 200)).toEqual({ scale: 1000, spent: 300, other: 200, left: 500, over: 0 });
+  });
+  it("sem gastos: a barra toda é o que sobra", () => {
+    expect(essentialBar(1000, 0, 0)).toEqual({ scale: 1000, spent: 0, other: 0, left: 1000, over: 0 });
+  });
+  it("exatamente no limite: nada em vermelho", () => {
+    expect(essentialBar(1000, 600, 400)).toEqual({ scale: 1000, spent: 600, other: 400, left: 0, over: 0 });
+  });
+  it("o resto passa do limite: só o que passou fica em vermelho", () => {
+    // limite 1000; essenciais 300; resto 1200 → cabem 700 do resto; 500 passam
+    expect(essentialBar(1000, 300, 1200)).toEqual({ scale: 1500, spent: 300, other: 700, left: 0, over: 500 });
+  });
+  it("os essenciais sozinhos passam do limite: o excesso deles é vermelho e o resto todo também", () => {
+    expect(essentialBar(1000, 1300, 200)).toEqual({ scale: 1500, spent: 1000, other: 0, left: 0, over: 500 });
+  });
+  it("as partes sempre somam o gasto total", () => {
+    for (const [cap, spent, other] of [[1000, 300, 1200], [1000, 1300, 200], [500, 0, 900], [0, 400, 100], [1000, 0, 0]] as const) {
+      const bar = essentialBar(cap, spent, other);
+      expect(bar.spent + bar.other + bar.over).toBe(spent + other);
+      expect(bar.spent + bar.other + bar.left + bar.over).toBe(bar.scale);
+      expect(bar.scale).toBe(Math.max(cap, spent + other));
+    }
   });
 });
 

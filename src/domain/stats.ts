@@ -103,7 +103,20 @@ export function essentialSummary(items: Item[], essential: Set<number>, month: n
   const other = sumOf(out) - spent;
   const left = cap - spent - other;
   const of = (v: number) => (cap ? v / cap : null);
-  return { cap, spent, share: of(spent), other, otherShare: of(other), left, leftShare: of(left) };
+  // do resto, só a parte que coube no limite; o excesso aparece como "passou do limite"
+  const otherIn = Math.max(0, Math.min(other, cap - spent));
+  return { cap, spent, share: of(spent), other, otherShare: of(other), otherIn, otherInShare: of(otherIn), left, leftShare: of(left) };
+}
+
+/**
+ * Partes da barra dos essenciais. Até o limite, essenciais, resto e o que ainda sobra (`left`, verde); o que passou do limite
+ * (`over`) vem separado para ser desenhado em vermelho. `scale` é o valor que ocupa a barra inteira.
+ */
+export function essentialBar(cap: number, spent: number, other: number) {
+  const within = Math.max(0, cap);
+  const spentIn = Math.min(spent, within);
+  const otherIn = Math.min(other, within - spentIn);
+  return { scale: Math.max(cap, spent + other), spent: spentIn, other: otherIn, left: within - spentIn - otherIn, over: spent + other - spentIn - otherIn };
 }
 
 /** Ganhos, gastos e sobra do ano, só até o mês atual. */

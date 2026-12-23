@@ -1,177 +1,199 @@
 # Minhas finanças
 
-App de finanças do casal. Roda no Mac do Allan e é acessado pelo navegador, na rede de casa.
-Os dados ficam em um arquivo no próprio Mac (`data/financas.db`).
+A personal finance app for a couple, built to run at home. It runs on one Mac and is used from any browser on the home network. All data lives in a single SQLite file on that Mac (`data/financas.db`), so nothing goes to the cloud.
 
-## Usuários
+![Overview](docs/screenshots/overview.png)
 
-O app não vem com contas prontas. Cada pessoa cria a sua, com o app ligado:
+> The app UI is in Brazilian Portuguese. The screenshots in this README use fictional demo data.
+
+## Features
+
+- **Income and expenses** per month, with a filter by person (everyone, or one of the two users) and by category.
+- **Monthly overview**: what was left, what was earned and spent, and how much room remains under a spending limit (a percentage of income that you choose).
+- **Essential expenses**: mark categories like housing, groceries and health as essential to see how much of the limit they take.
+- **Credit cards** with closing and due days. Purchases can be split into installments, and each one lands on the correct invoice. A 12-month chart compares upcoming invoices with income and the spending limit.
+- **Savings goals** with deposits and withdrawals, a forecast of when the goal is reached, and an optional target date. The saved amount never goes negative.
+- **Categories** for income and expenses (rename, add, delete).
+- **Import expenses** from a `.json` file, with undo.
+- **Two users**, each with their own login. The owner of a record is always the logged-in user.
+- **Automatic backups** of the database on every start.
+- Works on desktop and phone (layout tested at 390 px wide).
+
+## Screenshots
+
+| Income | Expenses |
+|---|---|
+| ![Income](docs/screenshots/income.png) | ![Expenses](docs/screenshots/expenses.png) |
+
+| Credit cards | Goals |
+|---|---|
+| ![Cards](docs/screenshots/cards.png) | ![Goals](docs/screenshots/goals.png) |
+
+| Categories | Mobile |
+|---|---|
+| ![Categories](docs/screenshots/categories.png) | <img src="docs/screenshots/overview-mobile.png" width="240" alt="Overview on mobile"> <img src="docs/screenshots/goals-mobile.png" width="240" alt="Goals on mobile"> |
+
+## Tech stack
+
+Node 26, Next.js 16 (App Router), React 19, SQLite (`better-sqlite3`) with Drizzle ORM, Tailwind CSS 4, Zod, Vitest. Production runs in Docker.
+
+## Quick start
+
+All commands run from the project folder. `make` with no arguments lists every shortcut.
+
+```bash
+make install   # first time only (needs Node 26)
+make dev       # http://localhost:3081, reloads on change; Ctrl+C to stop
+```
+
+If `make install` complains about the Node version, run `nvm install && nvm use`.
+
+## Development vs. production
+
+| | Development | Production |
+|---|---|---|
+| Purpose | write code and see changes instantly | day-to-day use |
+| Command | `make dev` | `make up` |
+| Address | http://localhost:3081 | http://localhost:3080 |
+| Database | `data/` (real data, same as production) | `data/` (real data) |
+| Requires | Node 26 | Docker Desktop running |
+
+Both use the same database (`data/`), so the same logins work and what you enter in one shows up in the other. Both can run at the same time. Careful: `make dev` changes real data.
+
+| Command | What it does |
+|---|---|
+| `make check` | type-checks and runs the tests |
+| `make test` | runs the tests only |
+| `make db-generate` | generates a migration after changing `src/db/schema.ts` |
+
+### Project conventions
+
+Every code change follows TDD (red, green, refactor) and must pass `make check` before `make up`. Business rules live in `src/domain/` (pure functions) and `src/server/ops.ts` (in-memory database in tests), never in the UI. See `CLAUDE.md` for the details.
+
+## Users
+
+The app ships without accounts. Each person creates their own with the app running:
 
 ```bash
 make user
 ```
 
-Ele pergunta o **nome** (como aparece no app), o **usuário** (para entrar) e a **senha** (mínimo 8 caracteres, não aparece na tela). Para trocar a senha ou o nome, rode de novo com o mesmo usuário. As senhas não ficam anotadas em nenhum arquivo.
+It asks for a **name** (as shown in the app), a **username** (to sign in) and a **password** (at least 8 characters, hidden while typing). To change a password or name, run it again with the same username. Passwords are not stored in any file, only their hashes in the database.
 
-## Como subir o projeto
+## Production: keep it running (one-time setup)
 
-Todos os comandos rodam na pasta do projeto:
-
-```bash
-cd ~/Documents/Pessoal/Repositorios/Pessoal/financas-pessoais
-make        # lista todos os atalhos
-```
-
-| | Desenvolvimento | Versão final |
-|---|---|---|
-| Para quê | programar e ver a mudança na hora | usar no dia a dia |
-| Comando | `make dev` | `make up` |
-| Endereço | http://localhost:3081 | http://localhost:3080 |
-| Banco | `data-dev/` (cópia de teste) | `data/` (dados reais) |
-| Precisa de | Node 26 | Docker Desktop aberto |
-
-As duas podem rodar ao mesmo tempo.
-
-## Desenvolvimento
-
-```bash
-make install   # só na primeira vez
-make dev       # http://localhost:3081, recarrega sozinho; Ctrl+C para parar
-```
-
-Na primeira vez, `make dev` copia o banco real para `data-dev/`, então os mesmos logins funcionam e nada do que você testar muda os dados reais. Para recomeçar com uma cópia nova: `make dev-reset`.
-
-| Comando | O que faz |
-|---|---|
-| `make check` | confere os tipos e roda os testes |
-| `make db-generate` | gera a migração depois de mudar `src/db/schema.ts` |
-| `make dev-user` | cria usuário só no banco de desenvolvimento |
-
-Stack: Node 26 (LTS), Next.js 16, SQLite com Drizzle. Se `make install` reclamar da versão do Node, rode `nvm install && nvm use`.
-
-## Versão final: deixar rodando para sempre (uma vez só)
-
-**1. Ligar o app.** Abra o Docker Desktop e rode:
+**1. Start the app.** Open Docker Desktop, then:
 
 ```bash
 make up
-make user   # uma vez para cada pessoa
+make user   # once for each person
 ```
 
-Pode fechar o Terminal. O app volta sozinho sempre que o Docker abrir. Para publicar uma mudança do código, rode `make check` e depois `make up` de novo.
+You can close the Terminal. The app comes back on its own whenever Docker starts. To ship a code change, run `make check` and then `make up` again.
 
-**2. Abrir o Docker junto com o Mac**
+**2. Start Docker at login.** Docker Desktop → Settings → General → enable **Start Docker Desktop when you sign in to your computer**.
 
-Docker Desktop → Settings (engrenagem) → General → marque **Start Docker Desktop when you sign in to your computer**.
-
-**3. Impedir que o Mac durma** (hoje ele dorme após 1 minuto, e aí ela perde o acesso). Com o Mac na tomada:
+**3. Stop the Mac from sleeping** (by default it sleeps after 1 minute, which cuts off access). With the Mac plugged in:
 
 ```bash
-make no-sleep   # pede a senha do Mac
+make no-sleep   # asks for your Mac password
 ```
 
-Isso vale só na tomada; a tela continua apagando sozinha. Para desfazer: `make sleep`.
+This applies only while plugged in; the screen still turns off. To undo: `make sleep`.
 
-**Limites que continuam valendo**
+**Limits that still apply**
 
-- Fechar a tampa do notebook faz ele dormir (a menos que esteja ligado a um monitor externo).
-- Depois de reiniciar o Mac, é preciso **entrar na sua conta** (o disco é criptografado). O app só volta depois disso.
+- Closing the laptop lid puts it to sleep (unless an external monitor is connected).
+- After a reboot you must **log in to your account** (the disk is encrypted). The app only comes back after that.
 
-## Ver e acessar (no seu Mac)
+### Everyday commands
 
-Abra **http://localhost:3080** e entre com o seu usuário.
+Open **http://localhost:3080** and sign in.
 
-| Para | Comando |
+| To | Command |
 |---|---|
-| Ver se está ligado | `make status` (deve mostrar `Up`) |
-| Ver mensagens de erro | `make logs` |
-| Desligar | `make stop` |
-| Ligar de novo ou atualizar | `make up` |
-| Reiniciar | `make restart` |
-| Ver os endereços de rede | `make ip` |
+| Check that it is running | `make status` (should show `Up`) |
+| See error messages | `make logs` |
+| Stop | `make stop` |
+| Start again or update | `make up` |
+| Restart | `make restart` |
+| Show network addresses | `make ip` |
 
-No Docker Desktop ele aparece em **Containers** como `financas-pessoais`.
+In Docker Desktop it appears under **Containers** as `financas-pessoais`.
 
-## Como a sua esposa acessa pelo computador dela
+## Access from another device on your home network
 
-**Passo 1 – Os dois na mesma rede.** O computador dela precisa estar no mesmo Wi-Fi (ou cabo) do mesmo roteador. Rede de **visitantes** não serve, porque ela isola os aparelhos.
+**Step 1 – Same network.** The other device must be on the same Wi-Fi (or cable) and the same router. A **guest** network will not work because it isolates devices.
 
-**Passo 2 – No computador dela**, abra o Chrome, Edge ou Safari e digite:
+**Step 2 – On the other device**, open a browser and go to:
 
 ```
-http://MacBook-Pro-de-Allan.local:3080
+http://<your-mac-name>.local:3080
 ```
 
-Digite o `http://` (não é `https`). Entrou a tela de login? Pule para o passo 6.
+`make ip` prints the exact address. Use `http://`, not `https`. If you see the login page, skip to step 6.
 
-**Passo 3 – Se não abrir, descubra o IP do seu Mac.** No **seu** Mac:
+**Step 3 – If it does not open, use the Mac's IP.** On the Mac:
 
 ```bash
 make ip
 ```
 
-Aparece algo como `192.168.15.3` (é o IP de hoje; ele já mudou uma vez, então vale fazer o passo 5). Se não aparecer nada, veja em Ajustes do Sistema → Wi-Fi → Detalhes da sua rede → Endereço IP.
+You will see something like `192.168.1.20`. On the other device, open `http://` + that number + `:3080`. The IP can change, so see step 5. If nothing is printed, look in System Settings → Wi-Fi → Details → IP address.
 
-No computador dela, digite `http://` + esse número + `:3080`, por exemplo:
+**Step 4 – If it still does not open, allow it in the Mac firewall.** System Settings → Network → Firewall → Options:
 
-```
-http://192.168.15.3:3080
-```
+- turn off **Block all incoming connections**;
+- if **Docker** is in the list, set it to **Allow incoming connections** (and click **Allow** if the Mac asks).
 
-**Passo 4 – Se ainda não abrir, libere o firewall do Mac** (o seu está ligado). Ajustes do Sistema → Rede → Firewall → Opções:
+To test from Windows, run in PowerShell: `Test-NetConnection <mac-ip> -Port 3080`. `TcpTestSucceeded : True` means the network is fine.
 
-- desmarque **Bloquear todas as conexões recebidas**;
-- se aparecer **Docker** na lista, deixe como **Permitir conexões recebidas** (se o Mac perguntar sobre o Docker, clique em **Permitir**).
+**Step 5 – Pin the IP (recommended if you use the number).** The router may change the Mac's IP. In your router's admin page, find **DHCP → address reservation** and reserve the current IP for the Mac (the option name varies by router). On the Mac, under Wi-Fi → Details, set "Private Wi-Fi address" to **Fixed** or off, otherwise the reservation will not hold.
 
-Para testar de um Windows: abra o PowerShell e rode `Test-NetConnection 192.168.15.3 -Port 3080`. `TcpTestSucceeded : True` significa que a rede está certa.
+**Step 6 – Sign in and bookmark.** Each person signs in with their own username and password (created with `make user`) and bookmarks the page. On a phone (same Wi-Fi) the address is the same; use "Add to Home Screen".
 
-**Passo 5 – Fixar o IP (recomendado se você usar o número).** O roteador pode trocar o IP do Mac. Abra `http://192.168.15.1` (seu roteador), procure **DHCP → reserva de endereço** e reserve o IP atual para o Mac. O nome da opção varia conforme o roteador. No Mac, em Wi-Fi → Detalhes, deixe o "Endereço Wi-Fi privado" como **Fixo** ou desligado, senão a reserva não vale.
+## Security
 
-**Passo 6 – Entrar e salvar.** Ela entra com o usuário e a senha dela (criados com `make user`), e salva a página nos favoritos. No celular (mesmo Wi-Fi) o endereço é o mesmo; dá para usar "Adicionar à tela de início".
+- The connection is **plain HTTP, without encryption**. That is fine for a home network. **Do not forward port 3080 on your router** to the internet.
+- While the app is running, anyone on the same network as the Mac (including public Wi-Fi if you take the laptop out) can see the login page. Away from home, stop it with `make stop`.
+- After 5 wrong passwords a user is locked for 15 minutes. To unlock sooner: `make restart`.
+- To reach the app from outside your home in the future, use a VPN such as Tailscale instead of opening ports.
 
-## Segurança
+## Backups
 
-- A conexão é **HTTP, sem criptografia**: serve para a rede de casa. **Não abra a porta 3080 no roteador** para a internet.
-- Enquanto o app estiver ligado, quem estiver na mesma rede do Mac (inclusive num Wi-Fi público, se você levar o notebook) vê a tela de login. Fora de casa, pare com `make stop`.
-- Após 5 senhas erradas o usuário fica bloqueado por 15 minutos. Para liberar antes: `make restart`.
-- Para acessar de fora de casa no futuro, use uma VPN como o Tailscale, não abra portas.
-
-## Backup
-
-Cada vez que o app inicia, uma cópia do banco vai para `data/backups/` (ficam as 30 mais recentes). Para fazer uma agora:
+Every time the app starts, a copy of the database goes to `data/backups/` (the 30 most recent are kept). To make one now:
 
 ```bash
 make backup
 ```
 
-Essas cópias ficam no mesmo disco: de vez em quando, copie a pasta `data` para o Google Drive ou um HD externo.
+These copies are on the same disk, so from time to time copy the `data` folder to cloud storage or an external drive.
 
-Para voltar uma cópia (troque o nome do arquivo):
+To restore a copy (replace the file name):
 
 ```bash
 make stop
-cp data/backups/financas-AAAA-MM-DD....db data/financas.db
+cp data/backups/financas-YYYY-MM-DD....db data/financas.db
 make up
 ```
 
-## Como remover
+## Importing expenses (.json)
 
-| Quero | Comando | Dados |
+Open the **Saídas** tab and use **Importar arquivo**. The expected file format is described on that screen ("Formato do arquivo"). An import can be undone.
+
+## Removing the app
+
+| I want to | Command | Data |
 |---|---|---|
-| Só desligar | `make stop` | ficam |
-| Tirar o app do Docker | `make down` | ficam (volte com `make up`) |
-| Apagar o banco de desenvolvimento | `make dev-reset` | os reais ficam |
-| **Remover tudo** | `make remove-all` | **apagados** |
+| Just stop it | `make stop` | kept |
+| Remove the app from Docker | `make down` | kept (come back with `make up`) |
+| **Remove everything** | `make remove-all` | **deleted** |
 
-`make remove-all` pede para você digitar `APAGAR`. Ele remove o container, a imagem, `data/` (com os backups), `data-dev/`, `node_modules` e os arquivos de build. Antes, salva uma última cópia do banco na sua pasta pessoal (`~/financas-ultima-copia-....db`); apague esse arquivo também se não quiser guardar nada.
+`make remove-all` asks you to type `APAGAR` ("delete"). It removes the container, the image, `data/` (with backups), `data-dev/`, `node_modules` and build files. Before that it saves one last copy of the database in your home folder (`~/financas-ultima-copia-....db`); delete that file too if you do not want to keep anything.
 
-Depois, para desfazer os ajustes do Mac:
+Afterwards, to undo the Mac tweaks:
 
-1. `make sleep` (volta o Mac a dormir);
-2. Docker Desktop → Settings → General → desmarque a abertura automática, se você só a usava para este app;
-3. se fez a reserva de IP no roteador, remova-a;
-4. para apagar também o código, mova a pasta do projeto para o Lixo.
-
-## Importar gastos (.json)
-
-Na aba **Saídas**. O formato está descrito na própria tela ("Formato do arquivo").
+1. `make sleep` (lets the Mac sleep again);
+2. Docker Desktop → Settings → General → turn off start at login, if you only used it for this app;
+3. if you reserved an IP on your router, remove the reservation;
+4. to delete the code as well, move the project folder to the Trash.

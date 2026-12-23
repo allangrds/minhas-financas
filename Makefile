@@ -1,15 +1,14 @@
 # Atalhos do projeto. Rode "make" para ver a lista.
-# Desenvolvimento: porta 3081 e banco em data-dev/. Versão final: Docker, porta 3080, banco em data/.
+# Desenvolvimento: porta 3081. Versão final: Docker, porta 3080. Os dois usam o mesmo banco, em data/.
 
 # usa o Node fixado no package.json (Volta), mesmo que o nvm venha antes no seu terminal
 export PATH := $(HOME)/.volta/bin:$(PATH)
 
 DEV_PORT := 3081
-DEV_DATA := data-dev
 PROD_DB  := data/financas.db
 
 .DEFAULT_GOAL := help
-.PHONY: down remove-all help install dev dev-reset dev-user test typecheck check db-generate up stop restart status logs user backup ip no-sleep sleep
+.PHONY: down remove-all help install dev test typecheck check db-generate up stop restart status logs user backup ip no-sleep sleep
 
 help: ## Mostra esta lista
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -22,19 +21,8 @@ install: ## Instala as dependências
 node_modules:
 	@$(MAKE) install
 
-dev: node_modules $(DEV_DATA)/financas.db ## Sobe com recarga automática em http://localhost:3081
-	DATA_DIR=$(DEV_DATA) npx next dev -p $(DEV_PORT)
-
-# na primeira vez, copia o banco real (mesmos logins); sem ele, começa vazio
-$(DEV_DATA)/financas.db:
-	@mkdir -p $(DEV_DATA)
-	@if [ -f $(PROD_DB) ]; then cp $(PROD_DB) $@; echo "Banco de desenvolvimento copiado do real."; else echo "Banco vazio: crie um usuário com make dev-user"; fi
-
-dev-reset: ## Apaga o banco de desenvolvimento (o próximo make dev copia o real de novo)
-	rm -rf $(DEV_DATA)
-
-dev-user: node_modules ## Cria usuário no banco de desenvolvimento (pergunta nome, usuário e senha)
-	DATA_DIR=$(DEV_DATA) npm run -s user:add
+dev: node_modules ## Sobe com recarga automática em http://localhost:3081 (mesmo banco do Docker: data/)
+	DATA_DIR=data npx next dev -p $(DEV_PORT)
 
 test: node_modules ## Roda os testes
 	npm test
@@ -78,7 +66,7 @@ remove-all: ## Remove TUDO: container, imagem, bancos, backups e dependências (
 	@printf 'Digite APAGAR para continuar: '; read answer; [ "$$answer" = "APAGAR" ] || { echo "Nada foi removido."; exit 1; }
 	docker compose down --rmi local --volumes --remove-orphans
 	@if [ -f $(PROD_DB) ]; then copy="$(HOME)/financas-ultima-copia-$$(date +%Y%m%d-%H%M%S).db"; cp $(PROD_DB) "$$copy" && echo "Última cópia dos dados: $$copy"; fi
-	rm -rf data $(DEV_DATA) node_modules .next next-env.d.ts tsconfig.tsbuildinfo
+	rm -rf data data-dev node_modules .next next-env.d.ts tsconfig.tsbuildinfo
 	@echo "Removido. O código continua nesta pasta. Se você usou make no-sleep, rode: make sleep"
 
 ##@ Acesso pela rede
