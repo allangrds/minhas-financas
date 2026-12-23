@@ -77,6 +77,12 @@ export const settings = sqliteTable("settings", {
   limitPct: integer("limit_pct").notNull(),
 });
 
+/** Mudanças do percentual de limite: vale do mês (aaaa-mm) em diante. Antes da primeira, vale `settings.limitPct`. */
+export const limitChanges = sqliteTable("limit_changes", {
+  month: text("month").primaryKey(),
+  pct: integer("pct").notNull(),
+});
+
 export const imports = sqliteTable("imports", {
   id: id(),
   userId: userRef(),

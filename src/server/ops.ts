@@ -4,6 +4,7 @@ import type { Db } from "../db";
 import * as t from "../db/schema";
 import { firstInvoice } from "../domain/cards";
 import { isDate, isMonth, monthIndex, monthIso, sameName } from "../domain/format";
+import { limitFor } from "../domain/limits";
 import { planImport } from "../domain/import";
 import type { AppData, Kind } from "../domain/types";
 
@@ -35,6 +36,7 @@ export function loadData(db: Db, me: number, today: string): AppData {
   return {
     today, me,
     limitPct: db.select().from(t.settings).get()!.limitPct,
+    limitChanges: db.select().from(t.limitChanges).all().map((c) => ({ month: monthIndex(c.month), pct: c.pct })),
     users: db.select({ id: t.users.id, name: t.users.name }).from(t.users).orderBy(t.users.id).all(),
     categories: db.select().from(t.categories).orderBy(t.categories.id).all(),
     entries: db.select().from(t.entries).orderBy(t.entries.id).all().map((e) => ({ ...e, month: monthIndex(e.month) })),
@@ -207,8 +209,21 @@ export function deleteMove(db: Db, id: number) {
   db.delete(t.goalMoves).where(eq(t.goalMoves.id, id)).run();
 }
 
-export function setLimitPct(db: Db, pct: number) {
-  db.update(t.settings).set({ limitPct: int(pct, 1, 200, "O limite vai de 1% a 200%.") }).where(eq(t.settings.id, 1)).run();
+/**
+ * Limite do mês `at`. Do mês atual em diante vale para a frente; num mês que já passou vale só para ele
+ * (o mês seguinte ganha uma linha própria com o valor que já tinha).
+ */
+export function setLimitPct(db: Db, pct: number, at: string, now: string) {
+  int(pct, 1, 200, "O limite vai de 1% a 200%.");
+  const m = monthIndex(month(at));
+  db.transaction((tx) => {
+    const base = tx.select().from(t.settings).get()!.limitPct;
+    const changes = tx.select().from(t.limitChanges).all().map((c) => ({ month: monthIndex(c.month), pct: c.pct }));
+    const next = monthIso(m + 1);
+    if (m < monthIndex(now) && !changes.some((c) => c.month === m + 1))
+      tx.insert(t.limitChanges).values({ month: next, pct: limitFor(base, changes, m + 1) }).run();
+    tx.insert(t.limitChanges).values({ month: monthIso(m), pct }).onConflictDoUpdate({ target: t.limitChanges.month, set: { pct } }).run();
+  });
 }
 
 export type ImportReport = { importId: number | null; count: number; errors: string[]; createdCategories: string[]; month: string | null };

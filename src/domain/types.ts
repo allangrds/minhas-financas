@@ -14,7 +14,7 @@ export type Item = {
 };
 
 export type AppData = {
-  today: string; me: number; limitPct: number;
+  today: string; me: number; limitPct: number; limitChanges: { month: number; pct: number }[];
   users: User[]; categories: Category[]; entries: Entry[];
   cards: Card[]; purchases: Purchase[]; goals: Goal[]; moves: Move[];
 };

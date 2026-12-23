@@ -90,7 +90,7 @@ function CardForm({ cards, card, onSaved }: { cards: Card[]; card: Card | null; 
 
 function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppData; card: Card; onEdit: () => void; onBuy: () => void; onEditPurchase: (p: Purchase) => void }) {
   const { month, person } = useView();
-  const limit = useLimit(data.limitPct);
+  const limit = useLimit(data);
   const [scopeAll, setScopeAll] = useState(false);
   const now = monthIndex(data.today);
   const items = byPerson(allItems(data), person);
@@ -100,7 +100,7 @@ function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppDa
   const total = sumOf(invoice);
   const income = incomeOf(items, month, now);
   const cap = Math.round((income.cents * limit.pct) / 100);
-  const rows = invoiceRows(items, scopeAll ? onCards : mine, monthsFrom(month), limit.pct, now);
+  const rows = invoiceRows(items, scopeAll ? onCards : mine, monthsFrom(month), limit.pctOf, now);
   const count = data.purchases.filter((p) => p.cardId === card.id).length;
   const { pending, error, run } = useAction();
 

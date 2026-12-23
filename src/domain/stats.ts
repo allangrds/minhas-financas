@@ -32,12 +32,12 @@ export function incomeOf(items: Item[], month: number, now: number) {
   return { cents: avg, estimated: avg > 0 };
 }
 
-export function yearOverview(items: Item[], moves: Move[], year: number, pct: number, now: number) {
+export function yearOverview(items: Item[], moves: Move[], year: number, pctOf: (month: number) => number, now: number) {
   return monthsFrom(year * 12).map((month) => {
     const inc = total(items, "in", month);
     const out = total(items, "out", month);
     const saved = sumOf(moves.filter((m) => m.month === month));
-    const limit = Math.round((inc * pct) / 100);
+    const limit = Math.round((inc * pctOf(month)) / 100);
     // meses futuros ainda não "passaram" do limite
     return { month, inc, out, saved, limit, over: month > now ? 0 : Math.max(0, out - limit) };
   });
@@ -145,11 +145,11 @@ export type HomeView = "mes" | "ano";
 /** Aba da home a partir de ?visao=; qualquer outro valor abre o mês. */
 export const homeView = (raw: unknown): HomeView => (raw === "ano" ? "ano" : "mes");
 
-export function invoiceRows(items: Item[], invoiceItems: Item[], range: number[], pct: number, now: number) {
+export function invoiceRows(items: Item[], invoiceItems: Item[], range: number[], pctOf: (month: number) => number, now: number) {
   return range.map((month) => {
     const value = sumOf(invoiceItems.filter((x) => x.month === month));
     const income = incomeOf(items, month, now);
-    return { month, value, income: income.cents, estimated: income.estimated, limit: Math.round((income.cents * pct) / 100) };
+    return { month, value, income: income.cents, estimated: income.estimated, limit: Math.round((income.cents * pctOf(month)) / 100) };
   });
 }
 

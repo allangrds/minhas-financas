@@ -55,7 +55,7 @@ export const clearGoalInitial = async (id: number) => run((db) => ops.clearGoalI
 export const addMove = async (i: NoUser<typeof ops.addMove>) => run((db, userId) => ops.addMove(db, { ...i, userId }, nowMonth()));
 export const deleteMove = async (id: number) => run((db) => ops.deleteMove(db, id));
 export const updateMove = async (id: number, i: Edit<typeof ops.updateMove>) => run((db) => ops.updateMove(db, id, i, nowMonth()));
-export const setLimitPct = async (pct: number) => run((db) => ops.setLimitPct(db, pct));
+export const setLimitPct = async (pct: number, month: string) => run((db) => ops.setLimitPct(db, pct, month, nowMonth()));
 export const importExpenses = async (raw: string) => run((db, userId) => ops.importExpenses(db, raw, userId));
 export const undoImport = async (id: number) => run((db) => ops.undoImport(db, id));
 

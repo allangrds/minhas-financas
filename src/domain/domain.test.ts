@@ -4,6 +4,7 @@ import { linePath, niceScale } from "./chart";
 import { isDate, monthIndex, parseMoney, maskMoney } from "./format";
 import { goalInfo, savedByMonth } from "./goals";
 import { planImport } from "./import";
+import { limitFor } from "./limits";
 import { balanceCount, categoryRanking, categoryUsage, drawnRange, essentialBar, essentialSummary, filterByCategory, homeView, incomeOf, invoiceRows, monthSummary, monthTotals, splitByCard, topCardSpends, yearOverview, yearTotals } from "./stats";
 import type { Item } from "./types";
 
@@ -74,12 +75,12 @@ describe("metas", () => {
 describe("visão geral", () => {
   it("não marca mês futuro como acima do limite", () => {
     const out: Item = { type: "out", name: "p", cents: 100, month: m("2027-01"), categoryId: 1, userId: 1 };
-    expect(yearOverview([out], [], 2027, 50, m("2026-12"))[0].over).toBe(0);
+    expect(yearOverview([out], [], 2027, () => 50, m("2026-12"))[0].over).toBe(0);
   });
   it("estima a receita pela média quando o mês não tem entradas", () => {
     const items = [income("2026-11", 1000), income("2026-12", 3000)];
     expect(incomeOf(items, m("2027-01"), m("2026-12"))).toEqual({ cents: 2000, estimated: true });
-    expect(invoiceRows(items, [], [m("2027-01")], 50, m("2026-12"))[0].limit).toBe(1000);
+    expect(invoiceRows(items, [], [m("2027-01")], () => 50, m("2026-12"))[0].limit).toBe(1000);
   });
   it("desenha do primeiro dado até o mês atual", () => {
     expect(drawnRange([false, true, false, false], 2)).toEqual([1, 3]);
@@ -89,7 +90,7 @@ describe("visão geral", () => {
 
 describe("meses no positivo e no negativo", () => {
   const expense = (month: string, cents: number): Item => ({ ...income(month, cents), type: "out" });
-  const count = (items: Item[], year = 2026) => balanceCount(yearOverview(items, [], year, 70, m("2026-12")), m("2026-12"));
+  const count = (items: Item[], year = 2026) => balanceCount(yearOverview(items, [], year, () => 70, m("2026-12")), m("2026-12"));
 
   it("sem lançamentos não conta mês nenhum", () => {
     expect(count([])).toEqual({ positive: 0, negative: 0, avgShort: 0 });
@@ -365,5 +366,33 @@ describe("totais por mês", () => {
     const items = [income("2026-12", 500), income("2026-12", 250), income("2027-01", 100), { ...income("2026-12", 999), type: "out" as const }];
     expect(monthTotals(items, "in", [m("2026-11"), m("2026-12"), m("2027-01")])).toEqual([0, 750, 100]);
     expect(monthTotals([], "in", [m("2026-12")])).toEqual([0]);
+  });
+});
+
+describe("limite mês a mês", () => {
+  const ch = (s: string, pct: number) => ({ month: m(s), pct });
+  it("sem mudanças vale o percentual base", () => {
+    expect(limitFor(70, [], m("2026-12"))).toBe(70);
+  });
+  it("antes da primeira mudança vale o base; do mês dela em diante, a mudança", () => {
+    const changes = [ch("2026-12", 55)];
+    expect(limitFor(70, changes, m("2026-11"))).toBe(70);
+    expect(limitFor(70, changes, m("2026-12"))).toBe(55);
+    expect(limitFor(70, changes, m("2027-03"))).toBe(55);
+  });
+  it("vale a mudança mais recente até o mês, mesmo fora de ordem e na virada de ano", () => {
+    const changes = [ch("2027-02", 40), ch("2026-12", 55), ch("2027-01", 60)];
+    expect(limitFor(70, changes, m("2026-12"))).toBe(55);
+    expect(limitFor(70, changes, m("2027-01"))).toBe(60);
+    expect(limitFor(70, changes, m("2027-02"))).toBe(40);
+    expect(limitFor(70, changes, m("2030-06"))).toBe(40);
+  });
+  it("resumo do ano e faturas usam o limite de cada mês", () => {
+    const items = [income("2026-01", 10000), income("2026-02", 10000)];
+    const pctOf = (month: number) => limitFor(70, [ch("2026-02", 50)], month);
+    const rows = yearOverview(items, [], 2026, pctOf, m("2026-12"));
+    expect([rows[0].limit, rows[1].limit]).toEqual([7000, 5000]);
+    const inv = invoiceRows(items, [], [m("2026-01"), m("2026-02")], pctOf, m("2026-12"));
+    expect([inv[0].limit, inv[1].limit]).toEqual([7000, 5000]);
   });
 });

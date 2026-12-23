@@ -3,21 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 import { setLimitPct } from "@/server/actions";
 import { limitSchema } from "@/domain/forms";
+import { monthIso } from "@/domain/format";
+import { limitFor, type LimitChange } from "@/domain/limits";
+import { useView } from "./Shell";
 import { cx, ErrorText, FieldError, inputCls, useAction } from "./ui";
 
-/** O percentual fica no banco e vale para o casal. Grava meio segundo depois da última mudança. */
-export function useLimit(saved: number) {
+/**
+ * O percentual é por mês e fica no banco (vale para o casal). Mudar no mês atual ou num futuro vale dali em diante;
+ * num mês passado vale só para ele. Grava meio segundo depois da última mudança.
+ */
+export function useLimit(data: { limitPct: number; limitChanges: LimitChange[] }) {
+  const { month } = useView();
+  const saved = limitFor(data.limitPct, data.limitChanges, month);
   const [pct, setPct] = useState(saved);
   const { error, run } = useAction();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => setPct(saved), [saved]);
+  useEffect(() => setPct(saved), [saved, month]);
   const change = (raw: number) => {
     const value = Math.max(1, Math.min(200, Math.round(raw) || 1));
     setPct(value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => run(() => setLimitPct(value)), 500);
+    timer.current = setTimeout(() => run(() => setLimitPct(value, monthIso(month))), 500);
   };
-  return { pct, change, error };
+  /** Limite de qualquer mês; o mês da tela já mostra o valor que acabou de ser digitado. */
+  const pctOf = (m: number) => (m === month ? pct : limitFor(data.limitPct, data.limitChanges, m));
+  return { pct, pctOf, change, error };
 }
 
 export function LimitControl({ pct, change, error, slider }: ReturnType<typeof useLimit> & { slider?: boolean }) {

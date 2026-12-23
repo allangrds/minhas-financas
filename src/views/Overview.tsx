@@ -23,7 +23,7 @@ const grid2 = "grid items-start gap-5 max-md:gap-4 md:grid-cols-2";
 
 export function Overview({ data, view }: { data: AppData; view: HomeView }) {
   const { month, person } = useView();
-  const limit = useLimit(data.limitPct);
+  const limit = useLimit(data);
   const now = monthIndex(data.today);
   const year = Math.floor(month / 12);
   const items = useMemo(() => byPerson(allItems(data), person), [data, person]);
@@ -53,14 +53,14 @@ export function Overview({ data, view }: { data: AppData; view: HomeView }) {
         </>
       ) : (
         <>
-          <YearSummary items={items} moves={moves} year={year} now={now} pct={limit.pct} />
+          <YearSummary items={items} moves={moves} year={year} now={now} pctOf={limit.pctOf} />
           <IncomeVsExpense items={items} moves={moves} year={year} now={now} limit={limit} />
           <div className={grid2}>
             <YearRanking data={data} items={items} year={year} now={now} />
             <TopCard title={`Top 15 no cartão em ${year}`} note="Faturas até o mês atual. Parcelas da mesma loja somam juntas."
               list={topCardSpends(items, year * 12, Math.min(year * 12 + 11, now))} />
           </div>
-          <CardSection data={data} items={items} year={year} now={now} pct={limit.pct} />
+          <CardSection data={data} items={items} year={year} now={now} pctOf={limit.pctOf} />
           <Categories data={data} items={items} year={year} now={now} />
           <GoalsSection data={data} year={year} now={now} />
         </>
@@ -133,7 +133,7 @@ function Essentials({ data, items, pct }: { data: AppData; items: Item[]; pct: n
   const names = data.categories.filter((c) => ids.has(c.id)).map((c) => c.name);
   return (
     <section className={panelCls} aria-labelledby="essenciais">
-      <PanelHead id="essenciais" title="Gastos essenciais" sub={names.length ? `${names.join(", ")}.` : undefined}>
+      <PanelHead id="essenciais" title="Gastos" sub={names.length ? `${names.join(", ")}.` : undefined}>
         <Link href="/categorias" className={btn.ghost}>{names.length ? "Mudar categorias" : "Escolher categorias"}</Link>
       </PanelHead>
       {!names.length ? (
@@ -198,8 +198,8 @@ function MonthCard({ items }: { items: Item[] }) {
   );
 }
 
-function YearSummary({ items, moves, year, now, pct }: { items: Item[]; moves: AppData["moves"]; year: number; now: number; pct: number }) {
-  const rows = yearOverview(items, moves, year, pct, now);
+function YearSummary({ items, moves, year, now, pctOf }: { items: Item[]; moves: AppData["moves"]; year: number; now: number; pctOf: (month: number) => number }) {
+  const rows = yearOverview(items, moves, year, pctOf, now);
   const t = yearTotals(rows, now);
   const b = balanceCount(rows, now);
   const active = b.positive + b.negative;
@@ -228,7 +228,7 @@ function YearSummary({ items, moves, year, now, pct }: { items: Item[]; moves: A
 
 function IncomeVsExpense({ items, moves, year, now, limit }: { items: Item[]; moves: AppData["moves"]; year: number; now: number; limit: ReturnType<typeof useLimit> }) {
   const { month, setMonth } = useView();
-  const rows = yearOverview(items, moves, year, limit.pct, now);
+  const rows = yearOverview(items, moves, year, limit.pctOf, now);
   const [from, to] = drawnRange(rows.map((r) => !!(r.inc || r.out || r.saved)), now - year * 12);
   const cut = (values: number[]) => values.map((v, i) => (i >= from && i < to ? v : null));
   const active = rows.filter((r) => (r.inc || r.out) && r.month <= now);
@@ -274,14 +274,14 @@ function IncomeVsExpense({ items, moves, year, now, limit }: { items: Item[]; mo
   );
 }
 
-function CardSection({ data, items, year, now, pct }: { data: AppData; items: Item[]; year: number; now: number; pct: number }) {
+function CardSection({ data, items, year, now, pctOf }: { data: AppData; items: Item[]; year: number; now: number; pctOf: (month: number) => number }) {
   const { month } = useView();
   const [next, setNext] = useState(false);
   const range = monthsFrom(next ? month : year * 12);
-  const rows = invoiceRows(items, items.filter((x) => x.cardId), range, pct, now);
+  const rows = invoiceRows(items, items.filter((x) => x.cardId), range, pctOf, now);
   return (
     <section className={panelCls}>
-      <PanelHead title={next ? "Cartão de crédito: próximas 12 faturas" : `Cartão de crédito em ${year}`} sub={`Soma das faturas de todos os cartões, comparada com a receita e o limite de ${pct}%.`}>
+      <PanelHead title={next ? "Cartão de crédito: próximas 12 faturas" : `Cartão de crédito em ${year}`} sub={`Soma das faturas de todos os cartões, comparada com a receita e o limite de ${pctOf(month)}%.`}>
         <Segmented label="Período" value={next} onChange={setNext} options={[{ value: false, label: "Ano inteiro" }, { value: true, label: "Próximas 12" }]} />
       </PanelHead>
       {data.cards.length ? <InvoiceChart rows={rows} /> : <p className="text-muted">Cadastre um cartão na aba <Link href="/cartoes" className="font-semibold text-brand">Cartões</Link> para ver as faturas aqui.</p>}

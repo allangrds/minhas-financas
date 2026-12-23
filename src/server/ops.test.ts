@@ -4,6 +4,7 @@ import { users } from "../db/schema";
 import * as ops from "./ops";
 import { parcels } from "../domain/cards";
 import { monthIndex } from "../domain/format";
+import { limitFor } from "../domain/limits";
 
 let db: Db;
 let me: number;
@@ -17,7 +18,7 @@ beforeEach(() => {
 
 describe("operações", () => {
   it("começa vazio, com categorias e limite", () => {
-    expect(load()).toMatchObject({ entries: [], cards: [], goals: [], limitPct: 70 });
+    expect(load()).toMatchObject({ entries: [], cards: [], goals: [], limitPct: 70, limitChanges: [] });
     expect(load().categories).toHaveLength(8);
   });
   it("marca e desmarca uma categoria de saída como essencial", () => {
@@ -55,10 +56,43 @@ describe("operações", () => {
     expect(load().categories.find((c) => c.id === income.id)!.name).toBe(a.name);
     expect(load().categories.find((c) => c.id === a.id)!.name).toBe(a.name);
   });
-  it("guarda o percentual no banco", () => {
-    ops.setLimitPct(db, 55);
-    expect(load().limitPct).toBe(55);
-    expect(() => ops.setLimitPct(db, 0)).toThrow();
+  const pctOf = (month: string) => limitFor(load().limitPct, load().limitChanges, monthIndex(month));
+  const setPct = (pct: number, month: string, now = "2026-12") => ops.setLimitPct(db, pct, month, now);
+  it("limite do mês atual vale dali para a frente e não muda o passado", () => {
+    setPct(55, "2026-12");
+    expect(["2026-11", "2026-12", "2027-01", "2028-05"].map(pctOf)).toEqual([70, 55, 55, 55]);
+  });
+  it("limite de um mês passado vale só para ele", () => {
+    setPct(40, "2026-09");
+    expect(["2026-08", "2026-09", "2026-10", "2026-12", "2027-01"].map(pctOf)).toEqual([70, 40, 70, 70, 70]);
+  });
+  it("mês passado depois de uma mudança anterior: o seguinte mantém o valor que tinha", () => {
+    setPct(55, "2026-06", "2026-06"); // feita em junho, quando junho era o mês atual
+    setPct(40, "2026-09");
+    expect(["2026-05", "2026-06", "2026-08", "2026-09", "2026-10", "2026-12"].map(pctOf)).toEqual([70, 55, 55, 40, 55, 55]);
+  });
+  it("mês passado cujo seguinte já tem mudança própria não cria outra", () => {
+    setPct(55, "2026-10", "2026-10");
+    setPct(40, "2026-09");
+    expect(["2026-09", "2026-10", "2026-11"].map(pctOf)).toEqual([40, 55, 55]);
+    expect(load().limitChanges).toHaveLength(2);
+  });
+  it("mês futuro vale dali em diante e deixa o atual como estava", () => {
+    setPct(30, "2027-03");
+    expect(["2026-12", "2027-02", "2027-03", "2028-01"].map(pctOf)).toEqual([70, 70, 30, 30]);
+  });
+  it("mudar o mesmo mês de novo sobrescreve; virada de ano no mês passado", () => {
+    setPct(55, "2026-12");
+    setPct(60, "2026-12");
+    expect(pctOf("2027-01")).toBe(60);
+    setPct(20, "2025-12");
+    expect(["2025-12", "2026-01", "2026-11"].map(pctOf)).toEqual([20, 70, 70]);
+    expect(load().limitChanges.filter((c) => c.month === monthIndex("2026-12"))).toHaveLength(1);
+  });
+  it("recusa percentual e mês inválidos", () => {
+    for (const bad of [0, 201, -5, 55.5, NaN, "55" as unknown as number]) expect(() => setPct(bad, "2026-12")).toThrow();
+    for (const bad of ["", "2026-13", "dez/26"]) expect(() => setPct(55, bad)).toThrow("mês");
+    expect(load().limitChanges).toEqual([]);
   });
   it("valida lançamentos", () => {
     const ok = { type: "out" as const, name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: me };
