@@ -15,6 +15,7 @@ import { cardSchema, purchaseSchema } from "@/domain/forms";
 import { allItems, byPerson, incomeOf, invoiceRows, monthsFrom, percent, sumOf } from "@/domain/stats";
 import type { AppData, Card, Purchase } from "@/domain/types";
 import { addPurchase, deleteCard, deletePurchase, saveCard, updatePurchase } from "@/server/actions";
+import { must } from "@/domain/must";
 
 type SheetState = { kind: "card"; card: Card | null } | { kind: "purchase"; purchase?: Purchase } | null;
 
@@ -22,7 +23,7 @@ export function Cards({ data }: { data: AppData }) {
   const { month, person } = useView();
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
-  const card = data.cards.find((c) => c.id === selected) ?? data.cards[0];
+  const card = data.cards.find((c) => c.id === selected) ?? data.cards.at(0);
   const all = byPerson(parcels(data.cards, data.purchases), person);
   const close = () => setSheet(null);
 
@@ -74,7 +75,7 @@ function CardForm({ cards, card, onSaved }: { cards: Card[]; card: Card | null; 
     saveCard({ id: card?.id, name: v.name, closeDay: v.closeDay, dueDay: v.dueDay, initial: v.initial === undefined || card ? undefined : { cents: v.initial, month: monthIso(month) } }),
     (id) => { notify(card ? "Cartão salvo" : "Cartão cadastrado"); onSaved(id); }));
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
       <TextInput control={control} name="name" label="Nome do cartão" maxLength={40} placeholder="Ex.: Nubank…" />
       <div className={fieldsRow}>
         <TextInput control={control} name="closeDay" label="Dia em que a fatura fecha" inputMode="numeric" maxLength={2} />
@@ -135,12 +136,12 @@ function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppDa
               meta={<>
                 <span className={tagCls}>{data.categories.find((c) => c.id === x.categoryId)?.name}</span>
                 <span>{data.users.find((u) => u.id === x.userId)?.name}</span>
-                <span>{x.installments! > 1 ? `parcela ${x.installment} de ${x.installments}` : "à vista"}</span>
+                <span>{(x.installments ?? 1) > 1 ? `parcela ${x.installment} de ${x.installments}` : "à vista"}</span>
               </>}
               action={<>
                 <button type="button" className={btn.edit} aria-label={`Editar a compra ${x.name}`} title={`Editar a compra ${x.name}`}
-                  onClick={() => onEditPurchase(data.purchases.find((p) => p.id === x.purchaseId)!)}><Icon name="edit" /></button>
-                <span className="contents max-sm:hidden"><Confirm className={btn.quiet} label={`Excluir a compra ${x.name} e todas as parcelas`} confirm={x.installments! > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(x.purchaseId!))}><Icon name="trash" /></Confirm></span>
+                  onClick={() => onEditPurchase(must(data.purchases.find((p) => p.id === x.purchaseId)))}><Icon name="edit" /></button>
+                <span className="contents max-sm:hidden"><Confirm className={btn.quiet} label={`Excluir a compra ${x.name} e todas as parcelas`} confirm={(x.installments ?? 1) > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(must(x.purchaseId)))}><Icon name="trash" /></Confirm></span>
               </>} />
           ))}
         </ul>
@@ -172,9 +173,9 @@ export function PurchaseForm({ data, card, purchase, onDone }: { data: AppData; 
     : { name: "", amount: "", date: data.today, installments: "1", categoryId: categories[0]?.id });
   const { control, handleSubmit, formState: { isSubmitting } } = form;
   const [amount, date, count] = useWatch({ control, name: ["amount", "date", "installments"] });
-  const cents = parseMoney(amount ?? "");
+  const cents = parseMoney(amount);
   const n = Number(count);
-  const validN = /^\d+$/.test(count ?? "") && n >= 1 && n <= 48;
+  const validN = /^\d+$/.test(count) && n >= 1 && n <= 48;
   const first = date && isDate(date) ? firstInvoice(card, date) : null;
   const preview = first === null || !validN ? "" :
     (cents ? (n > 1 ? `${n}x de ${money(split(cents, n)[1])}. ` : "À vista. ") : "") +
@@ -188,7 +189,7 @@ export function PurchaseForm({ data, card, purchase, onDone }: { data: AppData; 
   }));
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
       <TextInput control={control} name="name" label="Descrição" maxLength={80} placeholder="Ex.: Geladeira…" />
       <MoneyInput control={control} name="amount" label="Valor total (R$)" />
       <div className={fieldsRow}>

@@ -1,7 +1,7 @@
 import { parcels } from "./cards";
 import type { AppData, Item, Kind, Move } from "./types";
 
-export const sumOf = <T extends { cents: number }>(list: T[]) => list.reduce((a, x) => a + x.cents, 0);
+export const sumOf = (list: { cents: number }[]) => list.reduce((a, x) => a + x.cents, 0);
 export const byPerson = <T extends { userId: number }>(list: T[], person: number | null) =>
   person === null ? list : list.filter((x) => x.userId === person);
 export const monthsFrom = (first: number, n = 12) => Array.from({ length: n }, (_, k) => first + k);

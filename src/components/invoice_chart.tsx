@@ -1,7 +1,7 @@
 "use client";
 
 import { longMonth, money, shortMonth } from "@/domain/format";
-import { invoiceRows, percent } from "@/domain/stats";
+import { percent, type invoiceRows } from "@/domain/stats";
 import { LineChart } from "./line_chart";
 import { useView } from "./shell";
 import { TableToggle, tableCls } from "./ui";

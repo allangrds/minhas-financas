@@ -1,22 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as DbModule from "../db";
+import { must } from "../domain/must";
 import { openDb, type Db } from "../db";
 import { users } from "../db/schema";
 import * as actions from "./actions";
 import * as ops from "./ops";
 
-const state = vi.hoisted(() => ({ db: null as unknown, me: 0 }));
+const state = vi.hoisted((): { db: unknown; me: number } => ({ db: null, me: 0 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: () => {} }));
 vi.mock("@/auth/session", () => ({
-  requireUser: async () => { if (!state.me) throw new Error("sem sessão"); return { id: state.me }; },
+  requireUser: () => (state.me ? Promise.resolve({ id: state.me }) : Promise.reject(new Error("sem sessão"))),
   createSession: async () => {}, destroySession: async () => {},
 }));
-vi.mock("@/db", async (original) => ({ ...(await original<typeof import("../db")>()), getDb: () => state.db }));
+vi.mock("@/db", async (original) => ({ ...(await original<typeof DbModule>()), getDb: () => state.db }));
 
 let db: Db;
 let other: number;
 const load = () => ops.loadData(db, state.me, "2026-12-22");
-const category = () => load().categories.find((c) => c.type === "out")!.id;
+const category = () => must(load().categories.find((c) => c.type === "out")).id;
 const newUser = (username: string) => db.insert(users).values({ username, name: username, passwordHash: "x" }).returning().get().id;
 
 beforeEach(() => {
@@ -46,10 +48,10 @@ describe("o responsável é quem está logado", () => {
     expect(db.select().from(users).all()).toHaveLength(2);
     expect(load().entries).toEqual([]);
     await expect(actions.setCategoryEssential(id, true)).rejects.toThrow("sem sessão");
-    expect(load().categories.find((c) => c.id === id)!.essential).toBe(false);
-    const name = load().categories.find((c) => c.id === id)!.name;
+    expect(must(load().categories.find((c) => c.id === id)).essential).toBe(false);
+    const name = must(load().categories.find((c) => c.id === id)).name;
     await expect(actions.renameCategory(id, "Outro nome")).rejects.toThrow("sem sessão");
-    expect(load().categories.find((c) => c.id === id)!.name).toBe(name);
+    expect(must(load().categories.find((c) => c.id === id)).name).toBe(name);
   });
 
   it("sem sessão não edita", async () => {

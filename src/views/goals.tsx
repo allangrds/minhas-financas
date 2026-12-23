@@ -14,6 +14,7 @@ import { goalInfo, savedByMonth } from "@/domain/goals";
 import { monthsFrom, sumOf } from "@/domain/stats";
 import type { AppData, Goal, Move } from "@/domain/types";
 import { addGoal, addMove, clearGoalInitial, deleteGoal, deleteMove, updateGoal, updateMove } from "@/server/actions";
+import { must } from "@/domain/must";
 
 const twoCols = "grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))] max-md:gap-4";
 
@@ -21,7 +22,7 @@ export function Goals({ data }: { data: AppData }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const now = monthIndex(data.today);
-  const goal = data.goals.find((g) => g.id === selected) ?? data.goals[0];
+  const goal = data.goals.find((g) => g.id === selected) ?? data.goals.at(0);
   return (
     <>
       <section className={panelCls} aria-labelledby="metas-titulo">
@@ -67,7 +68,7 @@ function GoalForm({ now, goal, onDone }: { now: number; goal?: Goal; onDone: (id
     ? settle(form, updateGoal(goal.id, v), () => { notify("Meta atualizada"); onDone(goal.id); })
     : settle(form, addGoal(v), (id) => { notify("Meta criada"); onDone(id); }));
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
       <TextInput control={control} name="name" label="Nome" maxLength={60} placeholder="Ex.: Viagem…" />
       <MoneyInput control={control} name="target" label="Quanto queremos juntar (R$)" />
       <MoneyInput control={control} name="initial" label={goal ? "Quanto já tínhamos antes da meta (R$, opcional)" : "Quanto já temos (R$, opcional)"}
@@ -166,7 +167,7 @@ function GoalDetail({ data, goal, now }: { data: AppData; goal: Goal; now: numbe
         {view === "path" ? (
           <LineChart
             labels={path.map(shortMonth)} height={220} minWidth={Math.max(480, path.length * 46)}
-            describe={(i) => `${longMonth(path[i])}: ${i < past.length ? money(real[i]!) : `projeção ${money(projected[i]!)}`}`}
+            describe={(i) => `${longMonth(path[i])}: ${i < past.length ? money(must(real[i])) : `projeção ${money(must(projected[i]))}`}`}
             series={[
               { label: "Guardado", color: "var(--color-brand)", values: real, dots: true },
               { label: "Previsão", color: "var(--color-brand)", dash: "3 4", values: projected },
@@ -219,13 +220,13 @@ function MoveForm({ goal, now }: { goal: Goal; now: number }) {
     notify(`${withdraw ? "Retirada" : "Aporte"} registrado em ${longMonth(monthIndex(v.month)).toLowerCase()}`);
   }));
   return (
-    <form onSubmit={send(false)} noValidate className={panelCls} aria-labelledby="aporte-titulo">
+    <form onSubmit={(e) => void send(false)(e)} noValidate className={panelCls} aria-labelledby="aporte-titulo">
       <h2 id="aporte-titulo">Registrar aporte ou retirada</h2>
       <MoneyInput control={control} name="amount" label="Valor (R$)" />
       <MonthInput control={control} name="month" label="Mês" />
       <div className="flex flex-wrap gap-2">
         <button className={btn.primary} disabled={isSubmitting}><Icon name="plus" />Aportar</button>
-        <button type="button" className={cx(btn.base, "text-neg")} disabled={isSubmitting} onClick={send(true)}>Retirar</button>
+        <button type="button" className={cx(btn.base, "text-neg")} disabled={isSubmitting} onClick={(e) => void send(true)(e)}>Retirar</button>
       </div>
       <FormError form={form} />
       <p className="text-[13px] text-muted">Uma retirada nunca deixa o guardado negativo.</p>
@@ -241,7 +242,7 @@ function MoveEditForm({ move, now, onDone }: { move: Move; now: number; onDone: 
   const kind = useController({ control, name: "withdraw" });
   const submit = handleSubmit((v) => settle(form, updateMove(move.id, v), () => { notify(v.withdraw ? "Retirada atualizada" : "Aporte atualizado"); onDone(); }));
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
       <Segmented label="Tipo" value={kind.field.value} onChange={kind.field.onChange} className="self-start"
         options={[{ value: false, label: "Aporte" }, { value: true, label: "Retirada" }]} />
       <MoneyInput control={control} name="amount" label="Valor (R$)" />

@@ -8,6 +8,7 @@ import { monthIndex, plural } from "@/domain/format";
 import type { AppData } from "@/domain/types";
 import { importExpenses, undoImport } from "@/server/actions";
 import type { ImportReport } from "@/server/ops";
+import { must } from "@/domain/must";
 
 export function ImportSection({ data }: { data: AppData }) {
   const { setMonth } = useView();
@@ -26,7 +27,7 @@ export function ImportSection({ data }: { data: AppData }) {
     const file = input.files?.[0];
     if (!file) return;
     const check = importFileSchema.safeParse({ name: file.name, size: file.size });
-    if (!check.success) { input.value = ""; setReport(null); return setError(check.error.issues[0].message); }
+    if (!check.success) { input.value = ""; setReport(null); setError(check.error.issues[0].message); return; }
     const text = await file.text();
     input.value = "";
     setReport(null); setUndone(false);
@@ -41,7 +42,7 @@ export function ImportSection({ data }: { data: AppData }) {
       <p className="text-muted">Escolha um arquivo .json com os gastos. Categorias que ainda não existem são criadas automaticamente.</p>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         Escolher arquivo
-        <input type="file" accept=".json,application/json" onChange={pick} disabled={pending}
+        <input type="file" accept=".json,application/json" onChange={(e) => void pick(e)} disabled={pending}
           className="rounded-xl border border-dashed border-line-strong bg-surface/60 p-3 text-sm font-normal file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-brand file:px-3 file:font-semibold file:text-brand-ink" />
       </label>
       <details>
@@ -59,7 +60,7 @@ export function ImportSection({ data }: { data: AppData }) {
             {report.errors.slice(0, 8).map((line) => <div key={line}>{line}</div>)}
             {report.errors.length > 8 && <div>… e mais {report.errors.length - 8}</div>}
             {report.importId && (
-              <button type="button" className={`${btn.base} mt-3`} disabled={pending} onClick={() => run(() => undoImport(report.importId!), () => setUndone(true))}>Desfazer importação</button>
+              <button type="button" className={`${btn.base} mt-3`} disabled={pending} onClick={() => run(() => undoImport(must(report.importId)), () => setUndone(true))}>Desfazer importação</button>
             )}
           </Notice>
         )}

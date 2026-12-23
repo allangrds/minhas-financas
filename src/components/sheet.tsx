@@ -19,10 +19,16 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  // toque fora do painel (no fundo escurecido) fecha; pelo teclado, o <dialog> já fecha no Esc
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const closeOutside = (e: MouseEvent) => { if (e.target === dialog) onClose(); };
+    dialog.addEventListener("click", closeOutside);
+    return () => dialog.removeEventListener("click", closeOutside);
+  }, [onClose]);
   return (
     <dialog ref={ref} aria-labelledby={titleId} onClose={onClose}
-      // toque fora do painel (no fundo escurecido) fecha
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className={cx(
         "glass-strong m-0 max-w-none flex-col overscroll-contain p-0 text-ink open:flex",
         "backdrop:bg-black/35 backdrop:backdrop-blur-[3px]",
