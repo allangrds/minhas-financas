@@ -78,7 +78,7 @@ export function LineChart({ labels, series, height = 260, minWidth = 600, select
               <div className="absolute inset-0 flex">
                 {labels.map((label, i) => onSelect
                   ? <button key={label} type="button" aria-label={describe(i)} aria-pressed={i === selected} onClick={() => onSelect(i)} {...point(i)}
-                      className={cx("min-w-0 flex-1 rounded-md hover:bg-brand/6", i === selected && "bg-brand/12")} />
+                    className={cx("min-w-0 flex-1 rounded-md hover:bg-brand/6", i === selected && "bg-brand/12")} />
                   : <span key={label} className="min-w-0 flex-1" {...point(i)} />)}
               </div>
               {series.filter((s) => s.dots).map((s) => s.values.map((v, i) => v === null ? null : (

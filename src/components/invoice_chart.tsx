@@ -2,8 +2,8 @@
 
 import { longMonth, money, shortMonth } from "@/domain/format";
 import { invoiceRows, percent } from "@/domain/stats";
-import { LineChart } from "./LineChart";
-import { useView } from "./Shell";
+import { LineChart } from "./line_chart";
+import { useView } from "./shell";
 import { TableToggle, tableCls } from "./ui";
 
 /** Fatura x limite x receita, com os percentuais mês a mês. */

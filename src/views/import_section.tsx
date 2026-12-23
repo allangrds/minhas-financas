@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useView } from "@/components/Shell";
+import { useView } from "@/components/shell";
 import { btn, ErrorText, Notice, useAction } from "@/components/ui";
 import { importFileSchema } from "@/domain/forms";
 import { monthIndex, plural } from "@/domain/format";

@@ -75,12 +75,12 @@ describe("metas", () => {
 describe("visão geral", () => {
   it("não marca mês futuro como acima do limite", () => {
     const out: Item = { type: "out", name: "p", cents: 100, month: m("2027-01"), categoryId: 1, userId: 1 };
-    expect(yearOverview([out], [], 2027, () => 50, m("2026-12"))[0].over).toBe(0);
+    expect(yearOverview({ items: [out], moves: [], year: 2027, pctOf: () => 50, now: m("2026-12") })[0].over).toBe(0);
   });
   it("estima a receita pela média quando o mês não tem entradas", () => {
     const items = [income("2026-11", 1000), income("2026-12", 3000)];
     expect(incomeOf(items, m("2027-01"), m("2026-12"))).toEqual({ cents: 2000, estimated: true });
-    expect(invoiceRows(items, [], [m("2027-01")], () => 50, m("2026-12"))[0].limit).toBe(1000);
+    expect(invoiceRows({ items, invoiceItems: [], range: [m("2027-01")], pctOf: () => 50, now: m("2026-12") })[0].limit).toBe(1000);
   });
   it("desenha do primeiro dado até o mês atual", () => {
     expect(drawnRange([false, true, false, false], 2)).toEqual([1, 3]);
@@ -90,7 +90,7 @@ describe("visão geral", () => {
 
 describe("meses no positivo e no negativo", () => {
   const expense = (month: string, cents: number): Item => ({ ...income(month, cents), type: "out" });
-  const count = (items: Item[], year = 2026) => balanceCount(yearOverview(items, [], year, () => 70, m("2026-12")), m("2026-12"));
+  const count = (items: Item[], year = 2026) => balanceCount(yearOverview({ items, moves: [], year, pctOf: () => 70, now: m("2026-12") }), m("2026-12"));
 
   it("sem lançamentos não conta mês nenhum", () => {
     expect(count([])).toEqual({ positive: 0, negative: 0, avgShort: 0 });
@@ -390,9 +390,9 @@ describe("limite mês a mês", () => {
   it("resumo do ano e faturas usam o limite de cada mês", () => {
     const items = [income("2026-01", 10000), income("2026-02", 10000)];
     const pctOf = (month: number) => limitFor(70, [ch("2026-02", 50)], month);
-    const rows = yearOverview(items, [], 2026, pctOf, m("2026-12"));
+    const rows = yearOverview({ items, moves: [], year: 2026, pctOf, now: m("2026-12") });
     expect([rows[0].limit, rows[1].limit]).toEqual([7000, 5000]);
-    const inv = invoiceRows(items, [], [m("2026-01"), m("2026-02")], pctOf, m("2026-12"));
+    const inv = invoiceRows({ items, invoiceItems: [], range: [m("2026-01"), m("2026-02")], pctOf, now: m("2026-12") });
     expect([inv[0].limit, inv[1].limit]).toEqual([7000, 5000]);
   });
 });

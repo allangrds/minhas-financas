@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useController } from "react-hook-form";
 import { FormError, MoneyInput, MonthInput, settle, TextInput, useZodForm } from "@/components/form";
-import { Icon } from "@/components/Icon";
-import { LineChart } from "@/components/LineChart";
-import { useView } from "@/components/Shell";
-import { Sheet } from "@/components/Sheet";
+import { Icon } from "@/components/icon";
+import { LineChart } from "@/components/line_chart";
+import { useView } from "@/components/shell";
+import { Sheet } from "@/components/sheet";
 import { Bar, btn, Confirm, cx, DeleteButton, ErrorText, ItemRow, numCls, PanelHead, panelCls, Segmented, useAction } from "@/components/ui";
 import { longMonth, maskMoney, money, monthIndex, monthIso, monthName, months, shortMonth } from "@/domain/format";
 import { goalSchema, moveEditSchema, moveSchema } from "@/domain/forms";

@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
 import { CategoryInput, FormError, MoneyInput, settle, TextInput, useZodForm } from "@/components/form";
-import { Icon } from "@/components/Icon";
-import { InvoiceChart } from "@/components/InvoiceChart";
-import { LimitControl, useLimit } from "@/components/LimitControl";
-import { useView } from "@/components/Shell";
-import { Sheet } from "@/components/Sheet";
+import { Icon } from "@/components/icon";
+import { InvoiceChart } from "@/components/invoice_chart";
+import { LimitControl, useLimit } from "@/components/limit_control";
+import { useView } from "@/components/shell";
+import { Sheet } from "@/components/sheet";
 import { btn, Confirm, cx, DeleteButton, ErrorText, fieldsRow, Hint, ItemRow, Notice, numCls, PanelHead, panelCls, Segmented, tagCls, useAction } from "@/components/ui";
 import { firstInvoice, parcels, split } from "@/domain/cards";
 import { isDate, longMonth, maskMoney, money, monthIndex, monthIso, parseMoney, plural } from "@/domain/format";
@@ -100,7 +100,7 @@ function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppDa
   const total = sumOf(invoice);
   const income = incomeOf(items, month, now);
   const cap = Math.round((income.cents * limit.pct) / 100);
-  const rows = invoiceRows(items, scopeAll ? onCards : mine, monthsFrom(month), limit.pctOf, now);
+  const rows = invoiceRows({ items, invoiceItems: scopeAll ? onCards : mine, range: monthsFrom(month), pctOf: limit.pctOf, now });
   const count = data.purchases.filter((p) => p.cardId === card.id).length;
   const { pending, error, run } = useAction();
 

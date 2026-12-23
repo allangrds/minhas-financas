@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FormError, settle, TextInput, useZodForm } from "@/components/form";
-import { Icon } from "@/components/Icon";
-import { useView } from "@/components/Shell";
+import { Icon } from "@/components/icon";
+import { useView } from "@/components/shell";
 import { btn, Confirm, cx, ErrorText, PanelHead, panelCls, Segmented, Switch, useAction } from "@/components/ui";
 import { plural } from "@/domain/format";
 import { categorySchema } from "@/domain/forms";

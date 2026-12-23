@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { FormError, TextInput, useZodForm } from "@/components/form";
-import { Logo } from "@/components/Icon";
+import { Logo } from "@/components/icon";
 import { btn, cx } from "@/components/ui";
 import { loginSchema } from "@/domain/forms";
 import { login } from "@/server/actions";

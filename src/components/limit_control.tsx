@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { setLimitPct } from "@/server/actions";
 import { limitSchema } from "@/domain/forms";
 import { monthIso } from "@/domain/format";
 import { limitFor, type LimitChange } from "@/domain/limits";
-import { useView } from "./Shell";
+import { useView } from "./shell";
 import { cx, ErrorText, FieldError, inputCls, useAction } from "./ui";
 
 /**
@@ -16,9 +16,14 @@ export function useLimit(data: { limitPct: number; limitChanges: LimitChange[] }
   const { month } = useView();
   const saved = limitFor(data.limitPct, data.limitChanges, month);
   const [pct, setPct] = useState(saved);
+  // quando o mês ou o valor salvo muda, o campo volta ao valor salvo (ajuste durante o render, sem efeito)
+  const [synced, setSynced] = useState({ saved, month });
+  if (synced.saved !== saved || synced.month !== month) {
+    setSynced({ saved, month });
+    setPct(saved);
+  }
   const { error, run } = useAction();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => setPct(saved), [saved, month]);
   const change = (raw: number) => {
     const value = Math.max(1, Math.min(200, Math.round(raw) || 1));
     setPct(value);

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/auth/session";
-import { LoginForm } from "./LoginForm";
+import { LoginForm } from "./login_form";
 
 export default async function LoginPage() {
   if (await currentUser()) redirect("/");

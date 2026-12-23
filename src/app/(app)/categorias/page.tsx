@@ -2,7 +2,7 @@ import { requireUser } from "@/auth/session";
 import { getDb } from "@/db";
 import { loadData } from "@/server/ops";
 import { todayIso } from "@/server/today";
-import { Categories } from "@/views/Categories";
+import { Categories } from "@/views/categories";
 
 export default async function Page() {
   const me = await requireUser();

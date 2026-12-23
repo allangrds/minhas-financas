@@ -32,7 +32,7 @@ export function incomeOf(items: Item[], month: number, now: number) {
   return { cents: avg, estimated: avg > 0 };
 }
 
-export function yearOverview(items: Item[], moves: Move[], year: number, pctOf: (month: number) => number, now: number) {
+export function yearOverview({ items, moves, year, pctOf, now }: { items: Item[]; moves: Move[]; year: number; pctOf: (month: number) => number; now: number }) {
   return monthsFrom(year * 12).map((month) => {
     const inc = total(items, "in", month);
     const out = total(items, "out", month);
@@ -145,7 +145,7 @@ export type HomeView = "mes" | "ano";
 /** Aba da home a partir de ?visao=; qualquer outro valor abre o mês. */
 export const homeView = (raw: unknown): HomeView => (raw === "ano" ? "ano" : "mes");
 
-export function invoiceRows(items: Item[], invoiceItems: Item[], range: number[], pctOf: (month: number) => number, now: number) {
+export function invoiceRows({ items, invoiceItems, range, pctOf, now }: { items: Item[]; invoiceItems: Item[]; range: number[]; pctOf: (month: number) => number; now: number }) {
   return range.map((month) => {
     const value = sumOf(invoiceItems.filter((x) => x.month === month));
     const income = incomeOf(items, month, now);

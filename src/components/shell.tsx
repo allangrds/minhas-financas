@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useRef, useState } from "react";
 import type { User } from "@/domain/types";
 import { logout } from "@/server/actions";
-import { Icon, Logo, type IconName } from "./Icon";
+import { Icon, Logo, type IconName } from "./icon";
 import { btn, cx, Segmented } from "./ui";
 
 type View = { month: number; setMonth: (m: number) => void; person: number | null; notify: (message: string) => void };

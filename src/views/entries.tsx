@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/Icon";
-import { LineChart } from "@/components/LineChart";
-import { useView } from "@/components/Shell";
-import { Sheet } from "@/components/Sheet";
+import { Icon } from "@/components/icon";
+import { LineChart } from "@/components/line_chart";
+import { useView } from "@/components/shell";
+import { Sheet } from "@/components/sheet";
 import { useWatch } from "react-hook-form";
 import { CategoryInput, FormError, MoneyInput, MonthInput, settle, TextInput, useZodForm } from "@/components/form";
 import { btn, Chips, Confirm, cx, DeleteButton, ErrorText, fieldsRow, ItemRow, numCls, PanelHead, panelCls, Switch, tagCls, useAction } from "@/components/ui";
@@ -13,8 +13,8 @@ import { entrySchema } from "@/domain/forms";
 import { allItems, byPerson, filterByCategory, monthsFrom, monthTotals, splitByCard, sumOf } from "@/domain/stats";
 import type { AppData, Entry, Item, Kind, Purchase } from "@/domain/types";
 import { addEntry, deleteEntry, deletePurchase, setCategoryEssential, updateEntry } from "@/server/actions";
-import { PurchaseForm } from "./Cards";
-import { ImportSection } from "./ImportSection";
+import { PurchaseForm } from "./cards";
+import { ImportSection } from "./import_section";
 
 type SheetKind = { kind: "new" } | { kind: "edit"; entry: Entry } | { kind: "purchase"; purchase: Purchase } | { kind: "import" } | { kind: "categories" } | null;
 
@@ -125,7 +125,6 @@ function RecentIncome({ data }: { data: AppData }) {
 }
 
 function Row({ item, data, onEdit }: { item: Item; data: AppData; onEdit: (x: Item) => void }) {
-  const { notify } = useView();
   const { pending, error, run } = useAction();
   const category = data.categories.find((c) => c.id === item.categoryId)?.name;
   const who = data.users.find((u) => u.id === item.userId)?.name;
@@ -176,7 +175,6 @@ function EssentialPicker({ data }: { data: AppData }) {
 function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; entry?: Entry; onDone: () => void }) {
   const { month, setMonth, notify } = useView();
   const categories = data.categories.filter((c) => c.type === type);
-  const now = monthIndex(data.today);
   const form = useZodForm(entrySchema, entry
     ? { name: entry.name, amount: maskMoney(String(entry.cents)), month: monthIso(entry.month), repeat: "1", categoryId: entry.categoryId }
     : { name: "", amount: "", month: monthIso(month), repeat: "1", categoryId: categories[0]?.id });

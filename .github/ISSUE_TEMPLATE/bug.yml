@@ -1,0 +1,70 @@
+name: Bug
+description: Algo não funciona como deveria
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por reportar! Não cole valores, nomes ou capturas com dados financeiros reais: use dados fictícios. Os passos para reproduzir ajudam a corrigir mais rápido.
+
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava que acontecesse?
+    validations:
+      required: true
+
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      description: Numere os passos, do início até o erro.
+      placeholder: |
+        1. Abrir a aba Saídas
+        2. Clicar em ...
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde no app?
+      options:
+        - Visão geral
+        - Entradas
+        - Saídas
+        - Cartões
+        - Metas
+        - Categorias
+        - Outro
+
+  - type: input
+    id: aparelho
+    attributes:
+      label: Aparelho e navegador
+      placeholder: "Ex.: iPhone 15, Safari"
+      description: Opcional.
+
+  - type: dropdown
+    id: modo
+    attributes:
+      label: Como o app está rodando?
+      options:
+        - Produção (make up, porta 3080)
+        - Desenvolvimento (make dev, porta 3081)
+        - Não sei
+
+  - type: textarea
+    id: evidencias
+    attributes:
+      label: Capturas de tela ou mensagens de erro
+      description: Opcional. Para erros, cole a saída de `make logs`.

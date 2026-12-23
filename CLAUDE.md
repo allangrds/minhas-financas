@@ -2,17 +2,31 @@
 
 App de uso de um casal, em casa. Next.js 16 (ver AGENTS.md), SQLite + Drizzle, Node 26. Atalhos: `make`.
 
-## Regra: TDD em toda mudança de código
+## Regra: TDD em toda mudança de código e de teste
 
-Vale para funcionalidade, correção e refatoração.
+Vale para **criar, alterar e remover** código, e também para **criar, alterar e remover** testes. Vale para funcionalidade, correção e refatoração.
 
 1. **Vermelho:** antes do código, escreva o teste e rode `make test`. Ele precisa falhar pelo motivo esperado.
 2. **Verde:** escreva o mínimo para passar.
 3. **Refatore** com os testes passando.
-4. **Antes de entregar:** `make check` (tipos + testes) sem falhas. Só então `make up`.
+4. **Antes de entregar:** `make check` (lint, tipos e testes) sem falhas. Só então `make up`.
 
+- **Remover código:** antes de apagar, confirme com teste que o comportamento removido não é mais exigido (ou troque o teste para o novo comportamento, em vermelho). Depois remova código e teste juntos, com os demais testes verdes.
+- **Alterar ou remover teste:** o teste também passa pelo vermelho. Primeiro mude o teste para o comportamento novo e mostre que ele falha pelo motivo certo; só então mude o código.
 - Correção de bug começa com um teste que reproduz o bug.
 - Não apague, pule nem afrouxe um teste para ele passar. Se a regra mudou, mude o teste primeiro e diga o porquê.
+
+### Pirâmide de testes
+
+Escreva muitos testes na base, poucos no topo:
+
+- **Base (a maioria): testes unitários** de `src/domain/`. São funções puras, rápidas, sem banco nem tela.
+- **Meio: testes de integração** de `src/server/` (`ops.ts` e `actions.ts`), com banco SQLite em memória. Cobrem validação, acesso e efeito no banco.
+- **Topo (poucos): verificação na tela** (computador e celular, 390px). Hoje é manual; não crie testes de tela ou ponta a ponta sem combinar antes, porque são lentos e frágeis.
+
+Um comportamento deve ser coberto na camada mais baixa que o exprima. Não repita no topo o que o teste unitário já cobre.
+
+- Os casos de borda abaixo entram na camada certa e são obrigatórios quando se aplicam; um teste novo de regra sempre pensa neles antes de escrever o código.
 - Regra de negócio fica em `src/domain/` (funções puras) ou `src/server/ops.ts` (banco em memória), para ser testável. Tela não faz conta.
 - Se algo não der para testar automaticamente (ex.: só visual), diga isso ao entregar e como foi conferido (computador e celular, 390px).
 

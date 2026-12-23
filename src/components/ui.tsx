@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
-import { Icon } from "./Icon";
+import { Icon } from "./icon";
 import { MONTH_OPTIONS } from "./months";
 import { maskMoney } from "@/domain/format";
 import { categorySchema } from "@/domain/forms";

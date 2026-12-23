@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { monthIndex } from "@/domain/format";
 import { todayIso } from "@/server/today";
-import { Shell } from "@/components/Shell";
+import { Shell } from "@/components/shell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireUser();

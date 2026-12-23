@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { InvoiceChart } from "@/components/InvoiceChart";
-import { LimitControl, useLimit } from "@/components/LimitControl";
-import { LineChart } from "@/components/LineChart";
-import { useView } from "@/components/Shell";
+import { InvoiceChart } from "@/components/invoice_chart";
+import { LimitControl, useLimit } from "@/components/limit_control";
+import { LineChart } from "@/components/line_chart";
+import { useView } from "@/components/shell";
 import { Bar, btn, cx, ItemRow, Notice, numCls, PanelHead, panelCls, Rank, Segmented, subCls, tableCls, TableToggle } from "@/components/ui";
 import { longMonth, money, monthIndex, monthName, months, plural, shortMonth } from "@/domain/format";
 import { goalInfo, savedByMonth } from "@/domain/goals";
@@ -199,7 +199,7 @@ function MonthCard({ items }: { items: Item[] }) {
 }
 
 function YearSummary({ items, moves, year, now, pctOf }: { items: Item[]; moves: AppData["moves"]; year: number; now: number; pctOf: (month: number) => number }) {
-  const rows = yearOverview(items, moves, year, pctOf, now);
+  const rows = yearOverview({ items, moves, year, pctOf, now });
   const t = yearTotals(rows, now);
   const b = balanceCount(rows, now);
   const active = b.positive + b.negative;
@@ -228,7 +228,7 @@ function YearSummary({ items, moves, year, now, pctOf }: { items: Item[]; moves:
 
 function IncomeVsExpense({ items, moves, year, now, limit }: { items: Item[]; moves: AppData["moves"]; year: number; now: number; limit: ReturnType<typeof useLimit> }) {
   const { month, setMonth } = useView();
-  const rows = yearOverview(items, moves, year, limit.pctOf, now);
+  const rows = yearOverview({ items, moves, year, pctOf: limit.pctOf, now });
   const [from, to] = drawnRange(rows.map((r) => !!(r.inc || r.out || r.saved)), now - year * 12);
   const cut = (values: number[]) => values.map((v, i) => (i >= from && i < to ? v : null));
   const active = rows.filter((r) => (r.inc || r.out) && r.month <= now);
@@ -278,7 +278,7 @@ function CardSection({ data, items, year, now, pctOf }: { data: AppData; items: 
   const { month } = useView();
   const [next, setNext] = useState(false);
   const range = monthsFrom(next ? month : year * 12);
-  const rows = invoiceRows(items, items.filter((x) => x.cardId), range, pctOf, now);
+  const rows = invoiceRows({ items, invoiceItems: items.filter((x) => x.cardId), range, pctOf, now });
   return (
     <section className={panelCls}>
       <PanelHead title={next ? "Cartão de crédito: próximas 12 faturas" : `Cartão de crédito em ${year}`} sub={`Soma das faturas de todos os cartões, comparada com a receita e o limite de ${pctOf(month)}%.`}>
