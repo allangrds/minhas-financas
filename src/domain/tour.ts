@@ -13,7 +13,7 @@ export const TOUR: TourStep[] = [
   { route: "/", target: "mes", title: "Mês", text: "Tudo mostra o mês escolhido aqui. Use as setas para ver o passado e o que já está comprometido." },
   { route: "/", target: "pessoa", needs: "people", title: "De quem", text: "Veja as contas da casa toda ou só as de uma pessoa." },
   { route: "/", target: "resumo", title: "Resumo do mês", text: "Quanto entrou, quanto saiu, o que sobrou e quanto ainda cabe no limite." },
-  { route: "/entradas", target: "nova-entrada", title: "Lançar entrada", text: "Salário e outras receitas. O que se repete pode ser lançado para vários meses de uma vez." },
+  { route: "/entradas", target: "nova-entrada", title: "Lançar entrada", text: "Salário e outras receitas. O que se repete é lançado uma vez só; se o valor mudar, dá para ajustar dali em diante." },
   { route: "/saidas", target: "nova-saida", title: "Lançar saída", text: "Contas e gastos fora do cartão." },
   { route: "/saidas", target: "importar", title: "Importar", text: "Traga várias saídas de um arquivo .json. Dá para desfazer." },
   { route: "/categorias", target: "essenciais", title: "Categorias essenciais", text: "Ligue o que não dá para cortar. A visão geral mostra quanto isso leva do limite." },

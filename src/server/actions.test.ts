@@ -99,3 +99,25 @@ describe("o responsável é quem está logado", () => {
     expect({ ...load(), me: before.me }).toEqual(before);
   });
 });
+
+describe("conta recorrente", () => {
+  const rent = () => ({ name: "Aluguel", cents: 100, categoryId: category() });
+  const add = () => actions.addEntry({ type: "out", ...rent(), month: "2026-12", repeat: null });
+
+  it("é de quem está logado, mesmo com envio adulterado", async () => {
+    await actions.addEntry({ type: "out", ...rent(), month: "2026-12", repeat: null, userId: other } as never);
+    expect(load().recurring.map((r) => r.userId)).toEqual([state.me]);
+  });
+  it("sem sessão não cria, não edita, não exclui nem converte", async () => {
+    await add();
+    ops.addEntry(db, { type: "out", ...rent(), month: "2026-12", userId: state.me });
+    const before = load();
+    const [id, entry] = [before.recurring[0].id, before.entries[0].id];
+    const value = rent();
+    state.me = 0;
+    await expect(actions.updateOccurrence({ id, month: "2026-12" }, { ...value, cents: 5 }, "forward")).rejects.toThrow("sem sessão");
+    await expect(actions.deleteOccurrence({ id, month: "2026-12" }, "one")).rejects.toThrow("sem sessão");
+    await expect(actions.makeRecurring(entry, { ...value, month: "2026-12", repeat: null })).rejects.toThrow("sem sessão");
+    expect({ ...load(), me: before.me }).toEqual(before);
+  });
+});

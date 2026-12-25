@@ -1,13 +1,14 @@
 // Operações no banco com validação. Sem dependência do Next, para poderem ser testadas.
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, gte, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import * as t from "../db/schema";
 import { firstInvoice } from "../domain/cards";
 import { isDate, isMonth, monthIndex, monthIso, sameName } from "../domain/format";
 import { limitFor } from "../domain/limits";
 import { must } from "../domain/must";
+import { valuesAt } from "../domain/recurring";
 import { planImport } from "../domain/import";
-import type { AppData, Kind } from "../domain/types";
+import type { AppData, Kind, Recurrence } from "../domain/types";
 
 export class Invalid extends Error {}
 // o tipo não vale em tempo de execução: o valor chega da tela e é conferido
@@ -45,6 +46,20 @@ export function finishTour(db: Db, userId: number) {
   db.update(t.users).set({ toured: true }).where(eq(t.users.id, userOk(db, userId))).run();
 }
 
+/** As contas recorrentes (todas, ou a de um id), com os meses já como índice. */
+function loadRecurring(db: Db, id?: number): Recurrence[] {
+  const changes = db.select().from(t.recurrenceChanges).all();
+  const exceptions = db.select().from(t.recurrenceExceptions).all();
+  return db.select().from(t.recurrences).where(id === undefined ? undefined : eq(t.recurrences.id, id)).orderBy(t.recurrences.id).all().map((r) => ({
+    ...r, start: monthIndex(r.start), end: r.end ? monthIndex(r.end) : null,
+    changes: changes.filter((c) => c.recurrenceId === r.id).map((c) => ({ month: monthIndex(c.month), name: c.name, cents: c.cents, categoryId: c.categoryId })),
+    exceptions: exceptions.filter((e) => e.recurrenceId === r.id).map((e) => ({
+      month: monthIndex(e.month),
+      value: e.skipped ? null : { name: must(e.name), cents: must(e.cents), categoryId: must(e.categoryId) },
+    })),
+  }));
+}
+
 export function loadData(db: Db, me: number, today: string): AppData {
   return {
     today, me,
@@ -53,6 +68,7 @@ export function loadData(db: Db, me: number, today: string): AppData {
     users: db.select({ id: t.users.id, name: t.users.name }).from(t.users).orderBy(t.users.id).all(),
     categories: db.select().from(t.categories).orderBy(t.categories.id).all(),
     entries: db.select().from(t.entries).orderBy(t.entries.id).all().map((e) => ({ ...e, month: monthIndex(e.month) })),
+    recurring: loadRecurring(db),
     cards: db.select().from(t.cards).orderBy(t.cards.id).all(),
     purchases: db.select().from(t.purchases).orderBy(t.purchases.id).all(),
     goals: db.select().from(t.goals).orderBy(t.goals.id).all().map((g) => ({ ...g, start: monthIndex(g.start), due: g.due ? monthIndex(g.due) : null })),
@@ -73,13 +89,93 @@ const entryOk = (db: Db, id: number) => {
   return entry;
 };
 
-export function addEntry(db: Db, i: EntryFields & { type: Kind; userId: number; repeat?: number }) {
+type EntryRow = ReturnType<typeof entryFields> & { type: Kind; userId: number };
+/** `times` = quantos meses; null = sem fim. */
+function insertSeries(db: Db, row: EntryRow, times: number | null) {
+  const { type, userId, month: start, name, cents: value, categoryId } = row;
+  const end = times === null ? null : monthIso(monthIndex(start) + times - 1);
+  const recurrenceId = db.insert(t.recurrences).values({ type, userId, start, end }).returning({ id: t.recurrences.id }).get().id;
+  db.insert(t.recurrenceChanges).values({ recurrenceId, month: start, name, cents: value, categoryId }).run();
+}
+const repeatTimes = (v: unknown, min: number) => (v === null ? null : int(v, min, MAX_REPEAT, `Repita por ${min} a ${MAX_REPEAT} meses.`));
+
+/** `repeat`: 1 (ou ausente) é um lançamento solto; mais que isso, ou null (sem fim), é uma conta recorrente. */
+export function addEntry(db: Db, i: EntryFields & { type: Kind; userId: number; repeat?: number | null }) {
   check(KINDS.includes(i.type), "Tipo inválido.");
-  const times = int(i.repeat ?? 1, 1, MAX_REPEAT, `Repita por 1 a ${MAX_REPEAT} meses.`);
+  const times = repeatTimes(i.repeat === undefined ? 1 : i.repeat, 1);
   const row = { ...entryFields(db, i.type, i), type: i.type, userId: userOk(db, i.userId) };
-  const first = monthIndex(row.month);
-  // cada mês vira um lançamento próprio, que pode ser excluído sozinho
-  db.insert(t.entries).values(Array.from({ length: times }, (_, k) => ({ ...row, month: monthIso(first + k) }))).run();
+  if (times === 1) db.insert(t.entries).values(row).run();
+  else db.transaction(() => insertSeries(db, row, times));
+}
+/** Um lançamento solto passa a se repetir a partir do mês informado. */
+export function makeRecurring(db: Db, id: number, i: EntryFields & { repeat: number | null }) {
+  const { type, userId } = entryOk(db, id);
+  const times = repeatTimes(i.repeat, 2);
+  const row = { ...entryFields(db, type, i), type, userId };
+  db.transaction(() => {
+    insertSeries(db, row, times);
+    deleteEntry(db, id);
+  });
+}
+
+export type Scope = "one" | "forward";
+/** Um mês de uma conta recorrente. */
+export type Occurrence = { id: number; month: string };
+/** A série, desde que ela caia no mês (dentro do período e não excluída). */
+const occurrenceOk = (db: Db, { id, month: at }: Occurrence, scope: Scope) => {
+  const m = monthIndex(month(at));
+  check(["one", "forward"].includes(scope), "Escolha para quais meses vale.");
+  const series = loadRecurring(db, id).at(0);
+  check(series && valuesAt(series, m), "Lançamento não encontrado.");
+  return { series, m };
+};
+const exceptionsOf = (id: number) => eq(t.recurrenceExceptions.recurrenceId, id);
+
+/** Edita a conta num mês: só nele, ou dele em diante (substitui o que vinha depois, menos os meses excluídos). */
+export function updateOccurrence(db: Db, target: Occurrence, i: Omit<EntryFields, "month">, scope: Scope) {
+  const { id, month: at } = target;
+  const { series } = occurrenceOk(db, target, scope);
+  const { name, cents: value, categoryId } = entryFields(db, series.type, { ...i, month: at });
+  const values = { name, cents: value, categoryId };
+  db.transaction(() => {
+    if (scope === "one") {
+      db.insert(t.recurrenceExceptions).values({ recurrenceId: id, month: at, ...values })
+        .onConflictDoUpdate({ target: [t.recurrenceExceptions.recurrenceId, t.recurrenceExceptions.month], set: values }).run();
+      return;
+    }
+    db.delete(t.recurrenceChanges).where(and(eq(t.recurrenceChanges.recurrenceId, id), gt(t.recurrenceChanges.month, at))).run();
+    db.delete(t.recurrenceExceptions).where(and(exceptionsOf(id), gte(t.recurrenceExceptions.month, at), eq(t.recurrenceExceptions.skipped, false))).run();
+    db.insert(t.recurrenceChanges).values({ recurrenceId: id, month: at, ...values })
+      .onConflictDoUpdate({ target: [t.recurrenceChanges.recurrenceId, t.recurrenceChanges.month], set: values }).run();
+  });
+}
+
+/** Série com fim e sem nenhum mês restante deixa de existir. */
+function dropIfEmpty(db: Db, id: number) {
+  const series = loadRecurring(db, id).at(0);
+  if (!series || series.end === null) return;
+  for (let m = series.start; m <= series.end; m++) if (valuesAt(series, m)) return;
+  db.delete(t.recurrences).where(eq(t.recurrences.id, id)).run();
+}
+
+/** Exclui só o mês, ou encerra a conta no mês anterior (no primeiro mês, apaga a conta). */
+export function deleteOccurrence(db: Db, target: Occurrence, scope: Scope) {
+  const { id, month: at } = target;
+  const { series, m } = occurrenceOk(db, target, scope);
+  db.transaction(() => {
+    if (scope === "one") {
+      const skip = { skipped: true, name: null, cents: null, categoryId: null };
+      db.insert(t.recurrenceExceptions).values({ recurrenceId: id, month: at, ...skip })
+        .onConflictDoUpdate({ target: [t.recurrenceExceptions.recurrenceId, t.recurrenceExceptions.month], set: skip }).run();
+    } else if (m <= series.start) {
+      db.delete(t.recurrences).where(eq(t.recurrences.id, id)).run();
+    } else {
+      db.update(t.recurrences).set({ end: monthIso(m - 1) }).where(eq(t.recurrences.id, id)).run();
+      db.delete(t.recurrenceChanges).where(and(eq(t.recurrenceChanges.recurrenceId, id), gte(t.recurrenceChanges.month, at))).run();
+      db.delete(t.recurrenceExceptions).where(and(exceptionsOf(id), gte(t.recurrenceExceptions.month, at))).run();
+    }
+    dropIfEmpty(db, id);
+  });
 }
 /** Edita nome, valor, mês e categoria. Tipo e responsável não mudam. */
 export function updateEntry(db: Db, id: number, i: EntryFields) {
@@ -111,7 +207,9 @@ export function renameCategory(db: Db, id: number, raw: string) {
 }
 
 const categoryInUse = (db: Db, id: number) =>
-  db.select().from(t.entries).where(eq(t.entries.categoryId, id)).get() || db.select().from(t.purchases).where(eq(t.purchases.categoryId, id)).get();
+  db.select().from(t.entries).where(eq(t.entries.categoryId, id)).get() || db.select().from(t.purchases).where(eq(t.purchases.categoryId, id)).get() ||
+  db.select().from(t.recurrenceChanges).where(eq(t.recurrenceChanges.categoryId, id)).get() ||
+  db.select().from(t.recurrenceExceptions).where(eq(t.recurrenceExceptions.categoryId, id)).get();
 
 export function deleteCategory(db: Db, id: number) {
   const cat = db.select().from(t.categories).where(eq(t.categories.id, id)).get();

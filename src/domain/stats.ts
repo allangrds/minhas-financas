@@ -1,4 +1,5 @@
 import { parcels } from "./cards";
+import { horizon, occurrences } from "./recurring";
 import type { AppData, Item, Kind, Move } from "./types";
 
 export const sumOf = (list: { cents: number }[]) => list.reduce((a, x) => a + x.cents, 0);
@@ -8,13 +9,17 @@ export const monthsFrom = (first: number, n = 12) => Array.from({ length: n }, (
 
 export function allItems(data: AppData): Item[] {
   const direct: Item[] = data.entries.map(({ id, ...e }) => ({ ...e, entryId: id }));
-  return direct.concat(parcels(data.cards, data.purchases));
+  return direct.concat(occurrences(data.recurring, horizon(data.today)), parcels(data.cards, data.purchases));
 }
 
-/** Quantos lançamentos e compras usam cada categoria. Compra parcelada conta uma vez. */
-export function categoryUsage(data: Pick<AppData, "entries" | "purchases">) {
+/** Quantos lançamentos, contas recorrentes e compras usam cada categoria. Recorrente e parcelada contam uma vez. */
+export function categoryUsage(data: Pick<AppData, "entries" | "purchases" | "recurring">) {
   const usage = new Map<number, number>();
   for (const x of [...data.entries, ...data.purchases]) usage.set(x.categoryId, (usage.get(x.categoryId) ?? 0) + 1);
+  for (const r of data.recurring) {
+    const used = new Set([...r.changes.map((c) => c.categoryId), ...r.exceptions.flatMap((e) => (e.value ? [e.value.categoryId] : []))]);
+    for (const id of used) usage.set(id, (usage.get(id) ?? 0) + 1);
+  }
   return usage;
 }
 

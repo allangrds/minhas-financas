@@ -351,13 +351,13 @@ describe("uso das categorias", () => {
       { id: 3, type: "in" as const, name: "Salário", cents: 100, month: m("2026-12"), categoryId: 5, userId: 1 },
     ];
     const purchases = [{ id: 1, cardId: 1, name: "TV", cents: 1000, installments: 10, date: "2026-12-10", categoryId: 1, userId: 1 }];
-    const usage = categoryUsage({ ...base, entries, purchases });
+    const usage = categoryUsage({ ...base, recurring: [], entries, purchases });
     expect(usage.get(1)).toBe(3);
     expect(usage.get(5)).toBe(1);
     expect(usage.get(2) ?? 0).toBe(0);
   });
   it("sem nada lançado, nenhuma categoria em uso", () => {
-    expect(categoryUsage({ ...base, entries: [], purchases: [] }).size).toBe(0);
+    expect(categoryUsage({ ...base, recurring: [], entries: [], purchases: [] }).size).toBe(0);
   });
 });
 

@@ -2,6 +2,8 @@
 // Mudou uma tela? Confira se o passo dela aqui e em src/views/wizard.tsx precisa mudar.
 import { monthIndex } from "./format";
 import { limitFor } from "./limits";
+import { must } from "./must";
+import { allItems } from "./stats";
 import type { AppData } from "./types";
 
 export const STEPS = [
@@ -14,10 +16,12 @@ export const STEPS = [
   { id: "resumo", title: "Tudo pronto" },
 ] as const;
 
-/** Entradas do mês atual lançadas pela própria pessoa. */
+/** Entradas do mês atual da própria pessoa, soltas ou recorrentes. `id` negativo é de uma recorrente. */
 export function myIncome(data: AppData) {
   const now = monthIndex(data.today);
-  return data.entries.filter((e) => e.type === "in" && e.userId === data.me && e.month === now);
+  return allItems(data)
+    .filter((x) => x.type === "in" && x.userId === data.me && x.month === now)
+    .map((x) => ({ id: x.entryId ?? -must(x.recurrenceId), name: x.name, cents: x.cents }));
 }
 
 export const wizardSummary = (data: AppData) => ({

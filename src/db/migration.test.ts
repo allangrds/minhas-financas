@@ -33,3 +33,20 @@ describe("migrações dos guias", () => {
       .toEqual([{ username: "a", toured: 1 }, { username: "b", toured: 0 }]);
   });
 });
+
+describe("migração das contas recorrentes", () => {
+  it("só acrescenta tabelas: os lançamentos continuam como estavam", () => {
+    const db = new Database(":memory:");
+    const at = files.findIndex((f) => f.startsWith("0008"));
+    expect(at).toBe(8);
+    for (const file of files.slice(0, at)) apply(db, file);
+    db.exec("INSERT INTO users (username, name, password_hash) VALUES ('a', 'Ana', 'hash')");
+    db.exec("INSERT INTO categories (type, name) VALUES ('out', 'Moradia')");
+    db.exec("INSERT INTO entries (type, name, cents, month, category_id, user_id) VALUES ('out', 'Aluguel', 100, '2026-12', 1, 1)");
+    const before = db.prepare("SELECT * FROM entries").all();
+    apply(db, files[at]);
+    expect(db.prepare("SELECT * FROM entries").all()).toEqual(before);
+    for (const table of ["recurrences", "recurrence_changes", "recurrence_exceptions"])
+      expect(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+  });
+});

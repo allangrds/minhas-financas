@@ -23,7 +23,7 @@ const INTRO: Record<StepId, string> = {
   limite: "Quanto da receita do mês pode ser gasto. O limite vale para a casa toda.",
   categorias: "Ajuste as categorias e marque como essenciais as contas que não dá para cortar.",
   cartoes: "Com o dia de fechamento e de vencimento, cada compra e parcela cai na fatura certa.",
-  renda: "Lance o seu salário e outras entradas. Para o que se repete, informe por quantos meses.",
+  renda: "Lance o seu salário e outras entradas. O que se repete, como o salário, pode valer para todo mês.",
   meta: "Quer juntar para alguma coisa? Crie uma meta.",
   resumo: "Confira o que ficou configurado.",
 };
@@ -109,7 +109,7 @@ function Income({ data }: { data: AppData }) {
   return (
     <section className={panelCls}>
       <Registered label="Suas entradas deste mês" items={mine.map((e) => ({ id: e.id, name: e.name, detail: money(e.cents) }))} />
-      <EntryForm key={data.entries.length} data={data} type="in" onDone={() => {}} />
+      <EntryForm key={`${data.entries.length}-${data.recurring.length}`} data={data} type="in" onDone={() => {}} />
     </section>
   );
 }

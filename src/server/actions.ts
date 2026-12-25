@@ -39,6 +39,10 @@ export const deleteEntry = async (id: number) => run((db) => ops.deleteEntry(db,
 // o terceiro argumento das edições (o segundo é o id)
 type Edit<F> = F extends (db: Db, id: number, a: infer A, ...rest: never[]) => unknown ? A : never;
 export const updateEntry = async (id: number, i: Edit<typeof ops.updateEntry>) => run((db) => ops.updateEntry(db, id, i));
+export const makeRecurring = async (id: number, i: Edit<typeof ops.makeRecurring>) => run((db) => ops.makeRecurring(db, id, i));
+export const updateOccurrence = async (target: ops.Occurrence, i: Parameters<typeof ops.updateOccurrence>[2], scope: ops.Scope) =>
+  run((db) => ops.updateOccurrence(db, target, i, scope));
+export const deleteOccurrence = async (target: ops.Occurrence, scope: ops.Scope) => run((db) => ops.deleteOccurrence(db, target, scope));
 export const addCategory = async (type: "in" | "out", name: string) => run((db) => ops.addCategory(db, type, name));
 export const setCategoryEssential = async (id: number, essential: boolean) => run((db) => ops.setCategoryEssential(db, id, essential));
 export const renameCategory = async (id: number, name: string) => run((db) => ops.renameCategory(db, id, name));
