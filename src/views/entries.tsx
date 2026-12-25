@@ -7,17 +7,17 @@ import { useView } from "@/components/shell";
 import { Sheet } from "@/components/sheet";
 import { useWatch } from "react-hook-form";
 import { CategoryInput, FormError, MoneyInput, MonthInput, settle, TextInput, useZodForm } from "@/components/form";
-import { btn, Chips, Confirm, cx, DeleteButton, ErrorText, fieldsRow, ItemRow, numCls, PanelHead, panelCls, Switch, tagCls, useAction } from "@/components/ui";
+import { btn, Chips, Confirm, cx, DeleteButton, ErrorText, fieldsRow, Hint, ItemRow, numCls, PanelHead, panelCls, Segmented, Switch, tagCls, useAction } from "@/components/ui";
 import { isMonth, longMonth, maskMoney, money, monthIndex, monthIso, monthName, plural, shortMonth } from "@/domain/format";
 import { entrySchema } from "@/domain/forms";
 import { allItems, byPerson, filterByCategory, monthsFrom, monthTotals, splitByCard, sumOf } from "@/domain/stats";
 import type { AppData, Entry, Item, Kind, Purchase } from "@/domain/types";
-import { addEntry, deleteEntry, deletePurchase, setCategoryEssential, updateEntry } from "@/server/actions";
+import { addEntry, deleteEntry, deleteOccurrence, deletePurchase, makeRecurring, setCategoryEssential, updateEntry, updateOccurrence } from "@/server/actions";
 import { PurchaseForm } from "./cards";
 import { ImportSection } from "./import_section";
 import { must } from "@/domain/must";
 
-type SheetKind = { kind: "new" } | { kind: "edit"; entry: Entry } | { kind: "purchase"; purchase: Purchase } | { kind: "import" } | { kind: "categories" } | null;
+type SheetKind = { kind: "new" } | { kind: "edit"; entry: Entry } | { kind: "occurrence"; item: Item } | { kind: "purchase"; purchase: Purchase } | { kind: "import" } | { kind: "categories" } | null;
 
 export function Entries({ data, type }: { data: AppData; type: Kind }) {
   const { month, person } = useView();
@@ -32,9 +32,9 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
   const newLabel = `Nova ${noun}`;
   const openNew = () => setSheet({ kind: "new" });
   const close = () => setSheet(null);
-  const edit = (x: Item) => setSheet(x.entryId
-    ? { kind: "edit", entry: must(data.entries.find((e) => e.id === x.entryId)) }
-    : { kind: "purchase", purchase: must(data.purchases.find((p) => p.id === x.purchaseId)) });
+  const edit = (x: Item) => setSheet(x.recurrenceId ? { kind: "occurrence", item: x }
+    : x.entryId ? { kind: "edit", entry: must(data.entries.find((e) => e.id === x.entryId)) }
+      : { kind: "purchase", purchase: must(data.purchases.find((p) => p.id === x.purchaseId)) });
   const editingCard = sheet?.kind === "purchase" ? data.cards.find((c) => c.id === sheet.purchase.cardId) : undefined;
 
   return (
@@ -58,7 +58,7 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
             <button type="button" className={btn.primary} onClick={openNew}><Icon name="plus" />{newLabel}</button>
           </div>
         )}
-        {direct.length > 0 && <ul className="-my-2">{direct.map((x) => <Row key={`e${x.entryId}`} item={x} data={data} onEdit={edit} />)}</ul>}
+        {direct.length > 0 && <ul className="-my-2">{direct.map((x) => <Row key={x.recurrenceId ? `r${x.recurrenceId}` : `e${x.entryId}`} item={x} data={data} onEdit={edit} />)}</ul>}
         {cards.map((g) => (
           <details key={g.cardId} className="group/card rounded-2xl border border-line/80 bg-surface-2/50">
             <summary className="flex min-h-16 items-center gap-3 rounded-2xl px-3.5 py-2 hover:bg-ink/4">
@@ -83,6 +83,9 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
         <Icon name="plus" />{newLabel}
       </button>
 
+      <Sheet open={sheet?.kind === "occurrence"} onClose={close} title={`Editar ${noun}`}>
+        {sheet?.kind === "occurrence" && <EntryForm key={`${sheet.item.recurrenceId}-${sheet.item.month}`} data={data} type={type} occurrence={sheet.item} onDone={close} />}
+      </Sheet>
       <Sheet open={sheet?.kind === "new" || sheet?.kind === "edit"} onClose={close} title={sheet?.kind === "edit" ? `Editar ${noun}` : newLabel}>
         {(sheet?.kind === "new" || sheet?.kind === "edit") && (
           <EntryForm key={sheet.kind === "edit" ? sheet.entry.id : "nova"} data={data} type={type} entry={sheet.kind === "edit" ? sheet.entry : undefined} onDone={close} />
@@ -130,19 +133,22 @@ function Row({ item, data, onEdit }: { item: Item; data: AppData; onEdit: (x: It
   const category = data.categories.find((c) => c.id === item.categoryId)?.name;
   const who = data.users.find((u) => u.id === item.userId)?.name;
   const parcel = item.cardId && (item.installments ?? 1) > 1 ? `parcela ${item.installment} de ${item.installments}` : null;
-  const editLabel = item.entryId ? `Editar ${item.name}` : `Editar a compra ${item.name}`;
+  const series = data.recurring.find((r) => r.id === item.recurrenceId);
+  const repeats = series && (series.end === null ? "todo mês" : `todo mês até ${shortMonth(series.end)}`);
+  const editLabel = item.purchaseId ? `Editar a compra ${item.name}` : `Editar ${item.name}`;
   const action = (
     <>
       <button type="button" className={btn.edit} aria-label={editLabel} title={editLabel} onClick={() => onEdit(item)}><Icon name="edit" /></button>
       {/* no celular, excluir fica no painel de edição, para caber o nome */}
-      <span className="contents max-sm:hidden">{item.entryId
+      {/* conta recorrente exclui só pelo painel, onde se escolhe entre um mês e os seguintes */}
+      {!series && <span className="contents max-sm:hidden">{item.entryId
         ? <Confirm className={btn.quiet} label={`Excluir ${item.name}`} confirm="Excluir?" disabled={pending} onConfirm={() => run(() => deleteEntry(must(item.entryId)))}><Icon name="trash" /></Confirm>
-        : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={(item.installments ?? 1) > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(must(item.purchaseId)))}><Icon name="trash" /></Confirm>}</span>
+        : <Confirm className={btn.quiet} label={`Excluir a compra ${item.name} e todas as parcelas`} confirm={(item.installments ?? 1) > 1 ? "Excluir todas?" : "Excluir?"} disabled={pending} onConfirm={() => run(() => deletePurchase(must(item.purchaseId)))}><Icon name="trash" /></Confirm>}</span>}
     </>
   );
   return (
     <ItemRow name={item.name} value={money(item.cents)} action={action}
-      meta={<>{category && <span className={tagCls}>{category}</span>}<span>{who}</span>{parcel && <span>{parcel}</span>}</>}>
+      meta={<>{category && <span className={tagCls}>{category}</span>}<span>{who}</span>{parcel && <span>{parcel}</span>}{repeats && <span>{repeats}</span>}</>}>
       <ErrorText>{error}</ErrorText>
     </ItemRow>
   );
@@ -172,46 +178,86 @@ function EssentialPicker({ data }: { data: AppData }) {
   );
 }
 
-/** Nova entrada ou saída; com `entry`, edita o lançamento (sem repetir). */
-export function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; entry?: Entry; onDone: () => void }) {
+const REPEAT = [{ value: "none", label: "Não repete" }, { value: "forever", label: "Todo mês" }, { value: "count", label: "Por N meses" }] as const;
+
+/**
+ * Nova entrada ou saída. Com `entry`, edita um lançamento solto (que pode passar a se repetir);
+ * com `occurrence`, edita um mês de uma conta recorrente, escolhendo se vale só para ele ou dali em diante.
+ */
+export function EntryForm({ data, type, entry, occurrence, onDone }: { data: AppData; type: Kind; entry?: Entry; occurrence?: Item; onDone: () => void }) {
   const { month, setMonth, notify } = useView();
   const categories = data.categories.filter((c) => c.type === type);
-  const form = useZodForm(entrySchema, entry
-    ? { name: entry.name, amount: maskMoney(String(entry.cents)), month: monthIso(entry.month), repeat: "1", categoryId: entry.categoryId }
-    : { name: "", amount: "", month: monthIso(month), repeat: "1", categoryId: categories[0]?.id });
-  const { control, handleSubmit, formState: { isSubmitting } } = form;
-  const [when, repeat] = useWatch({ control, name: ["month", "repeat"] });
+  const current = occurrence ?? entry;
+  const form = useZodForm(entrySchema, {
+    name: current?.name ?? "", amount: current ? maskMoney(String(current.cents)) : "", month: monthIso(current?.month ?? month),
+    mode: "none", repeat: "12", categoryId: current ? current.categoryId : categories[0]?.id,
+  });
+  const { control, handleSubmit, setValue, formState: { isSubmitting } } = form;
+  const [when, mode, repeat] = useWatch({ control, name: ["month", "mode", "repeat"] });
   const times = Number(repeat);
   const first = isMonth(when) ? monthIndex(when) : null;
   const noun = type === "in" ? "entrada" : "saída";
+  const Noun = `${noun[0].toUpperCase()}${noun.slice(1)}`;
+  const done = (message: string) => () => { notify(message); onDone(); };
 
-  const submit = handleSubmit((v) => settle(form, entry
-    ? updateEntry(entry.id, { name: v.name, cents: v.cents, month: v.month, categoryId: v.categoryId })
-    : addEntry({ type, ...v }), () => {
-    const start = monthIndex(v.month);
-    setMonth(start);
-    if (entry) notify(`${noun[0].toUpperCase()}${noun.slice(1)} atualizada`);
-    else notify(v.repeat > 1
-      ? `${v.repeat} ${noun}s lançadas, de ${shortMonth(start)} a ${shortMonth(start + v.repeat - 1)}`
-      : `${noun[0].toUpperCase()}${noun.slice(1)} lançada em ${longMonth(start).toLowerCase()}`);
-    onDone();
-  }));
+  const submit = handleSubmit((v) => {
+    const fields = { name: v.name, cents: v.cents, month: v.month, categoryId: v.categoryId };
+    const call = !entry ? addEntry({ type, ...v })
+      : v.repeat === 1 ? updateEntry(entry.id, fields)
+        : makeRecurring(entry.id, { ...fields, repeat: v.repeat });
+    return settle(form, call, () => {
+      const start = monthIndex(v.month);
+      setMonth(start);
+      const from = longMonth(start).toLowerCase();
+      done(v.repeat === null ? `${Noun} repete todo mês a partir de ${from}`
+        : v.repeat > 1 ? `${Noun} repete de ${shortMonth(start)} a ${shortMonth(start + v.repeat - 1)}`
+          : entry ? `${Noun} atualizada` : `${Noun} lançada em ${from}`)();
+    });
+  });
+  const save = (scope: "one" | "forward") => handleSubmit((v) => {
+    const { recurrenceId, month: at } = must(occurrence);
+    return settle(form, updateOccurrence({ id: must(recurrenceId), month: monthIso(at) }, { name: v.name, cents: v.cents, categoryId: v.categoryId }, scope),
+      done(scope === "one" ? `${Noun} atualizada só em ${longMonth(at).toLowerCase()}` : `${Noun} atualizada de ${longMonth(at).toLowerCase()} em diante`));
+  });
+  const remove = (scope: "one" | "forward") => () => deleteOccurrence({ id: must(occurrence?.recurrenceId), month: monthIso(must(occurrence).month) }, scope);
+
+  const repeatHint = mode === "forever" ? "Sem data para acabar. Se o valor mudar, dá para ajustar dali em diante."
+    : mode === "count" && first !== null && Number.isInteger(times) && times > 1 && times <= 60 ? `De ${shortMonth(first)} até ${shortMonth(first + times - 1)}.` : null;
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (!occurrence) void submit(e); }} noValidate className="flex flex-col gap-4">
+      {occurrence && <Hint>Esta conta se repete todo mês. Você está em {longMonth(occurrence.month).toLowerCase()}; os meses anteriores não mudam.</Hint>}
       <TextInput control={control} name="name" label="Nome" maxLength={80} placeholder={type === "in" ? "Ex.: Salário…" : "Ex.: Conta de luz…"} />
       <MoneyInput control={control} name="amount" label="Valor (R$)" />
-      <div className={fieldsRow}>
-        <MonthInput control={control} name="month" label="Mês" />
-        {!entry && (
-          <TextInput control={control} name="repeat" label="Repetir por quantos meses" inputMode="numeric" maxLength={2}
-            hint={first !== null && Number.isInteger(times) && times > 1 && times <= 60 ? `De ${shortMonth(first)} até ${shortMonth(first + times - 1)}, com o mesmo valor em cada mês.` : undefined} />
-        )}
-      </div>
+      {!occurrence && (
+        <>
+          <MonthInput control={control} name="month" label="Mês" />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold" aria-hidden="true">Repetição</span>
+            <Segmented label="Repetição" options={[...REPEAT]} value={mode} onChange={(v) => setValue("mode", v)} className="self-start max-md:self-stretch" />
+            {mode === "count" && <TextInput control={control} name="repeat" label="Quantos meses" inputMode="numeric" maxLength={2} />}
+            {repeatHint && <Hint>{repeatHint}</Hint>}
+            {entry && mode !== "none" && <Hint>Se os meses seguintes já foram lançados um a um, exclua-os para não contar em dobro.</Hint>}
+          </div>
+        </>
+      )}
       <CategoryInput control={control} name="categoryId" type={type} categories={data.categories} />
       <FormError form={form} />
-      <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : entry ? "Salvar alterações" : type === "in" ? "Lançar entrada" : "Lançar saída"}</button>
-      {entry && <DeleteButton label={`Excluir ${noun}`} onDelete={() => deleteEntry(entry.id)} onDone={() => { notify(`${noun[0].toUpperCase()}${noun.slice(1)} excluída`); onDone(); }} />}
+      {occurrence ? (
+        <>
+          <div className={fieldsRow}>
+            <button type="button" className={cx(btn.base, "min-h-12 rounded-2xl")} disabled={isSubmitting} onClick={() => void save("one")()}>Salvar só este mês</button>
+            <button type="button" className={cx(btn.primary, "min-h-12 rounded-2xl")} disabled={isSubmitting} onClick={() => void save("forward")()}>Salvar deste mês em diante</button>
+          </div>
+          <DeleteButton label="Excluir só este mês" onDelete={remove("one")} onDone={done(`${Noun} excluída só em ${longMonth(occurrence.month).toLowerCase()}`)} />
+          <DeleteButton label="Excluir deste mês em diante" onDelete={remove("forward")} onDone={done(`${Noun} encerrada`)} />
+        </>
+      ) : (
+        <>
+          <button className={cx(btn.primary, btn.block, "min-h-12 rounded-2xl")} disabled={isSubmitting}>{isSubmitting ? "Salvando…" : entry ? "Salvar alterações" : type === "in" ? "Lançar entrada" : "Lançar saída"}</button>
+          {entry && <DeleteButton label={`Excluir ${noun}`} onDelete={() => deleteEntry(entry.id)} onDone={done(`${Noun} excluída`)} />}
+        </>
+      )}
     </form>
   );
 }

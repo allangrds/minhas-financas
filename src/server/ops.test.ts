@@ -4,6 +4,7 @@ import { users } from "../db/schema";
 import * as ops from "./ops";
 import { must } from "../domain/must";
 import { parcels } from "../domain/cards";
+import { occurrences } from "../domain/recurring";
 import { monthIndex } from "../domain/format";
 import { limitFor } from "../domain/limits";
 
@@ -121,22 +122,24 @@ describe("operações", () => {
     expect(load().entries).toHaveLength(1);
     expect(() => ops.deleteCategory(db, ok.categoryId)).toThrow("lançamentos");
   });
-  it("repete um lançamento pelos meses escolhidos, virando o ano", () => {
+  it("repetir cria uma conta recorrente com fim, virando o ano", () => {
     ops.addEntry(db, { type: "out", name: "Aluguel", cents: 150050, month: "2026-11", categoryId: outCategory(), userId: me, repeat: 4 });
-    expect(load().entries.map((e) => [e.name, e.cents, e.month])).toEqual(
-      ["2026-11", "2026-12", "2027-01", "2027-02"].map((m) => ["Aluguel", 150050, monthIndex(m)]),
-    );
+    expect(load().entries).toEqual([]);
+    expect(load().recurring).toMatchObject([{ type: "out", userId: me, start: monthIndex("2026-11"), end: monthIndex("2027-02"), exceptions: [] }]);
+    expect(load().recurring[0].changes).toEqual([{ month: monthIndex("2026-11"), name: "Aluguel", cents: 150050, categoryId: outCategory() }]);
   });
-  it("repete entradas também, até 60 meses", () => {
+  it("repete entradas por até 60 meses, ou sem fim; um mês só é um lançamento solto", () => {
     const categoryId = must(load().categories.find((c) => c.type === "in")).id;
-    ops.addEntry(db, { type: "in", name: "Salário", cents: 100, month: "2026-12", categoryId, userId: me, repeat: 60 });
-    const list = load().entries;
-    expect(list).toHaveLength(60);
-    expect(must(list.at(-1)).month).toBe(monthIndex("2031-11"));
+    const salary = { type: "in" as const, name: "Salário", cents: 100, month: "2026-12", categoryId, userId: me };
+    ops.addEntry(db, { ...salary, repeat: 60 });
+    ops.addEntry(db, { ...salary, repeat: null });
+    ops.addEntry(db, { ...salary, repeat: 1 });
+    expect(load().recurring.map((r) => r.end)).toEqual([monthIndex("2031-11"), null]);
+    expect(load().entries).toHaveLength(1);
   });
   it.each([0, -1, 1.5, 61, NaN, "3" as unknown as number])("recusa repetir por %s meses sem gravar nada", (repeat) => {
     expect(() => ops.addEntry(db, { type: "out", name: "Luz", cents: 100, month: "2026-12", categoryId: outCategory(), userId: me, repeat })).toThrow("1 a 60");
-    expect(load().entries).toEqual([]);
+    expect([load().entries, load().recurring]).toEqual([[], []]);
   });
   it("não deixa o guardado de uma meta ficar negativo", () => {
     const goalId = ops.addGoal(db, { name: "Viagem", target: 1000, due: null }, "2026-12");
@@ -280,5 +283,108 @@ describe("entrada adulterada (a tela não é confiável)", () => {
     const id = outCategory();
     ops.setCategoryEssential(db, id, "false");
     expect(load().categories.find((c) => c.id === id)).toMatchObject({ essential: false });
+  });
+});
+
+describe("conta recorrente", () => {
+  const m = monthIndex;
+  const rent = (cents: number) => ({ name: "Aluguel", cents, categoryId: outCategory() });
+  const add = (repeat: number | null = null, month = "2026-10") => {
+    ops.addEntry(db, { type: "out", ...rent(1000), month, userId: me, repeat });
+    return must(load().recurring.at(-1)).id;
+  };
+  const cents = (months: string[]) => {
+    const list = occurrences(load().recurring, m("2030-12"));
+    return months.map((x) => list.find((i) => i.month === m(x))?.cents ?? null);
+  };
+  const YEAR = ["2026-10", "2026-11", "2026-12", "2027-01", "2027-02"];
+
+  it("reajuste em diante não muda o passado e substitui o que vinha depois, menos os excluídos", () => {
+    const id = add();
+    ops.updateOccurrence(db, { id: id, month: "2027-02" }, rent(3000), "forward");
+    ops.updateOccurrence(db, { id: id, month: "2027-01" }, rent(1700), "one");
+    ops.deleteOccurrence(db, { id: id, month: "2026-12" }, "one");
+    ops.updateOccurrence(db, { id: id, month: "2026-11" }, rent(2000), "forward");
+    expect(cents(YEAR)).toEqual([1000, 2000, null, 2000, 2000]);
+  });
+  it("reajustar de novo o mesmo mês sobrescreve", () => {
+    const id = add();
+    ops.updateOccurrence(db, { id: id, month: "2026-11" }, rent(2000), "forward");
+    ops.updateOccurrence(db, { id: id, month: "2026-11" }, rent(2500), "forward");
+    expect(cents(YEAR)).toEqual([1000, 2500, 2500, 2500, 2500]);
+    expect(load().recurring[0].changes).toHaveLength(2);
+  });
+  it("ajuste de um mês só não vaza, e vale também dentro de um trecho reajustado", () => {
+    const id = add();
+    ops.updateOccurrence(db, { id: id, month: "2026-11" }, rent(2000), "forward");
+    ops.updateOccurrence(db, { id: id, month: "2026-12" }, rent(999), "one");
+    ops.updateOccurrence(db, { id: id, month: "2026-12" }, rent(888), "one");
+    expect(cents(YEAR)).toEqual([1000, 2000, 888, 2000, 2000]);
+  });
+  it("excluir só um mês mantém os outros", () => {
+    const id = add();
+    ops.deleteOccurrence(db, { id: id, month: "2026-10" }, "one");
+    ops.deleteOccurrence(db, { id: id, month: "2026-12" }, "one");
+    expect(cents(YEAR)).toEqual([null, 1000, null, 1000, 1000]);
+  });
+  it("excluir em diante encerra no mês anterior; no primeiro mês, apaga a conta", () => {
+    const id = add();
+    ops.updateOccurrence(db, { id: id, month: "2027-02" }, rent(3000), "forward");
+    ops.deleteOccurrence(db, { id: id, month: "2027-01" }, "forward");
+    expect(load().recurring[0]).toMatchObject({ end: m("2026-12") });
+    expect(load().recurring[0].changes).toHaveLength(1);
+    expect(cents(YEAR)).toEqual([1000, 1000, 1000, null, null]);
+    ops.deleteOccurrence(db, { id: id, month: "2026-10" }, "forward");
+    expect(load().recurring).toEqual([]);
+  });
+  it("conta com fim e sem nenhum mês restante é apagada", () => {
+    const id = add(2);
+    ops.deleteOccurrence(db, { id: id, month: "2026-10" }, "one");
+    ops.deleteOccurrence(db, { id: id, month: "2026-11" }, "one");
+    expect(load().recurring).toEqual([]);
+  });
+  it("recusa mês fora da conta ou excluído, conta inexistente, alcance e valores inválidos, sem gravar", () => {
+    const id = add(3);
+    ops.deleteOccurrence(db, { id: id, month: "2026-11" }, "one");
+    const before = load().recurring;
+    for (const bad of ["2026-09", "2027-01", "2026-11"]) {
+      expect(() => ops.updateOccurrence(db, { id: id, month: bad }, rent(2), "one")).toThrow("não encontrado");
+      expect(() => ops.deleteOccurrence(db, { id: id, month: bad }, "forward")).toThrow("não encontrado");
+    }
+    expect(() => ops.updateOccurrence(db, { id: id + 1, month: "2026-10" }, rent(2), "one")).toThrow("não encontrado");
+    expect(() => ops.updateOccurrence(db, { id: id, month: "" }, rent(2), "one")).toThrow("mês");
+    expect(() => ops.updateOccurrence(db, { id: id, month: "2026-10" }, rent(2), "tudo" as "one")).toThrow("vale");
+    expect(() => ops.deleteOccurrence(db, { id: id, month: "2026-10" }, "tudo" as "one")).toThrow("vale");
+    for (const value of [0, -1, 1.5, 100_000_000_001]) expect(() => ops.updateOccurrence(db, { id: id, month: "2026-10" }, rent(value), "forward")).toThrow("maior que zero");
+    const income = must(load().categories.find((c) => c.type === "in")).id;
+    expect(() => ops.updateOccurrence(db, { id: id, month: "2026-10" }, { ...rent(2), categoryId: income }, "one")).toThrow("categoria");
+    expect(load().recurring).toEqual(before);
+  });
+  it("um lançamento solto vira recorrente, mantendo tipo e responsável", () => {
+    const other = db.insert(users).values({ username: "b", name: "Bia", passwordHash: "x" }).returning().get().id;
+    ops.addEntry(db, { type: "out", ...rent(1000), month: "2026-10", userId: other });
+    const entry = load().entries[0].id;
+    ops.makeRecurring(db, entry, { ...rent(1200), month: "2026-12", repeat: null });
+    expect(load().entries).toEqual([]);
+    expect(load().recurring).toMatchObject([{ type: "out", userId: other, start: m("2026-12"), end: null }]);
+    expect(cents(["2026-12"])).toEqual([1200]);
+  });
+  it("não converte sem repetição, com número inválido ou lançamento inexistente", () => {
+    ops.addEntry(db, { type: "out", ...rent(1000), month: "2026-10", userId: me });
+    const entry = load().entries[0].id;
+    for (const repeat of [1, 0, 61]) expect(() => ops.makeRecurring(db, entry, { ...rent(5), month: "2026-10", repeat })).toThrow("2 a 60");
+    expect(() => ops.makeRecurring(db, entry + 1, { ...rent(5), month: "2026-10", repeat: null })).toThrow("não encontrado");
+    expect([load().entries.length, load().recurring.length]).toEqual([1, 0]);
+  });
+  it("categoria usada só por uma conta recorrente, até em um mês ou reajuste, não pode ser excluída", () => {
+    const id = add();
+    const free = () => ops.addCategory(db, "out", `c${load().categories.length}`);
+    const [only, later] = [free(), free()];
+    ops.updateOccurrence(db, { id: id, month: "2026-11" }, { ...rent(1), categoryId: only }, "one");
+    ops.updateOccurrence(db, { id: id, month: "2027-01" }, { ...rent(1), categoryId: later }, "forward");
+    for (const used of [outCategory(), only, later]) expect(() => ops.deleteCategory(db, used)).toThrow("lançamentos");
+    ops.deleteOccurrence(db, { id: id, month: "2026-10" }, "forward");
+    ops.deleteCategory(db, later);
+    expect(load().categories.some((c) => c.id === later)).toBe(false);
   });
 });

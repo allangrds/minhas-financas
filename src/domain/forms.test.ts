@@ -18,7 +18,7 @@ describe("nome repetido", () => {
 });
 
 describe("entrada ou saída", () => {
-  const ok = { name: " Conta de luz ", amount: "180,50", month: "2026-12", repeat: "1", categoryId: 3 };
+  const ok = { name: " Conta de luz ", amount: "180,50", month: "2026-12", mode: "none", repeat: "", categoryId: 3 };
   it("devolve o que a ação espera", () => {
     expect(entrySchema.parse(ok)).toEqual({ name: "Conta de luz", cents: 18050, month: "2026-12", repeat: 1, categoryId: 3 });
   });
@@ -35,16 +35,21 @@ describe("entrada ou saída", () => {
     expect(errors(entrySchema.safeParse({ ...ok, name: "a".repeat(81) }))).toEqual({ name: "Informe o nome (até 80 caracteres)." });
     expect(entrySchema.parse({ ...ok, name: "Pão de açúcar" }).name).toBe("Pão de açúcar");
   });
-  it("repete de 1 a 60 meses", () => {
-    expect(entrySchema.parse({ ...ok, repeat: "60" }).repeat).toBe(60);
-    for (const repeat of ["", "0", "61", "2,5", "-1"]) expect(errors(entrySchema.safeParse({ ...ok, repeat }))).toEqual({ repeat: "Repita por 1 a 60 meses." });
+  it("sem repetição vale um mês; todo mês não tem fim; o número só conta em \"por N meses\"", () => {
+    expect(entrySchema.parse({ ...ok, repeat: "abc" }).repeat).toBe(1);
+    expect(entrySchema.parse({ ...ok, mode: "forever", repeat: "999" }).repeat).toBeNull();
+    expect(entrySchema.parse({ ...ok, mode: "count", repeat: "1" }).repeat).toBe(1);
+    expect(entrySchema.parse({ ...ok, mode: "count", repeat: "60" }).repeat).toBe(60);
+  });
+  it.each(["", "0", "61", "2,5", "-1"])("recusa repetir por %j meses", (repeat) => {
+    expect(errors(entrySchema.safeParse({ ...ok, mode: "count", repeat }))).toEqual({ repeat: "Repita por 1 a 60 meses." });
   });
   it("exige mês e categoria", () => {
     expect(errors(entrySchema.safeParse({ ...ok, month: "2026-13" }))).toEqual({ month: "Informe o mês." });
     expect(errors(entrySchema.safeParse({ ...ok, categoryId: undefined }))).toEqual({ categoryId: "Escolha uma categoria." });
   });
   it("mostra o erro de cada campo de uma vez", () => {
-    expect(Object.keys(errors(entrySchema.safeParse({ name: "", amount: "", month: "", repeat: "", categoryId: undefined })))).toEqual(["name", "amount", "month", "repeat", "categoryId"]);
+    expect(Object.keys(errors(entrySchema.safeParse({ name: "", amount: "", month: "", mode: "count", repeat: "", categoryId: undefined })))).toEqual(["name", "amount", "month", "categoryId", "repeat"]);
   });
 });
 

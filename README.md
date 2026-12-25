@@ -34,6 +34,7 @@ App de finanças pessoais para um casal, feito para rodar em casa. Ele roda em u
 ## Funcionalidades
 
 - **Entradas e saídas** por mês, com filtro por pessoa (todos ou um dos dois usuários) e por categoria.
+- **Contas recorrentes**: cadastre o aluguel ou o salário uma vez, para todo mês ou por um número de meses. Um reajuste vale do mês escolhido em diante, sem mudar o passado; também dá para ajustar ou excluir um mês só.
 - **Visão do mês**: o que sobrou, o que entrou e saiu, e quanto ainda cabe no limite de gastos (um percentual da receita, que você escolhe).
 - **Limite por mês**: alterar o percentual no mês atual vale dali para a frente; alterar em um mês passado vale só para aquele mês.
 - **Gastos essenciais**: marque categorias como moradia, mercado e saúde como essenciais para ver quanto elas levam do limite. A barra mostra essenciais, resto, o que sobra e, em vermelho, o que passou do limite.

@@ -42,13 +42,26 @@ const dueFrom = (now: number, keep?: string | null) => z.string().transform((v, 
   return v;
 });
 
+const times = whole(1, 60, "Repita por 1 a 60 meses.");
+
 export const entrySchema = z.object({
   name: text("o nome", 80),
   amount: money,
   month,
-  repeat: whole(1, 60, "Repita por 1 a 60 meses."),
+  mode: z.enum(["none", "forever", "count"]),
+  repeat: z.string(),
   categoryId,
-}).transform(({ amount, ...rest }) => ({ ...rest, cents: amount }));
+}).superRefine(({ mode, repeat }, ctx) => {
+  if (mode !== "count") return;
+  const parsed = times.safeParse(repeat);
+  if (!parsed.success) ctx.addIssue({ code: "custom", path: ["repeat"], message: parsed.error.issues[0].message });
+  // confere mesmo com erro em outro campo, para a tela mostrar todos de uma vez
+}, { when: () => true }).transform(({ amount, mode, repeat, ...rest }) => ({
+  ...rest,
+  cents: amount,
+  /** quantos meses; null = sem fim */
+  repeat: mode === "forever" ? null : mode === "count" ? Number(repeat.trim()) : 1,
+}));
 
 const DAYS = "Os dias de fechamento e vencimento vão de 1 a 31.";
 export const cardSchema = (cards: { id: number; name: string }[], self?: number) => z.object({

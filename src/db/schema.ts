@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const id = () => integer("id").primaryKey({ autoIncrement: true });
 const userRef = () => integer("user_id").notNull().references(() => users.id);
@@ -39,6 +39,37 @@ export const entries = sqliteTable("entries", {
   categoryId: categoryRef(),
   userId: userRef(),
 }, (t) => [index("entries_month").on(t.month)]);
+
+// Contas recorrentes: os meses são calculados na leitura, não há uma linha por mês.
+export const recurrences = sqliteTable("recurrences", {
+  id: id(),
+  type: text("type", { enum: ["in", "out"] }).notNull(),
+  userId: userRef(),
+  start: text("start_month").notNull(),
+  /** último mês; vazio = sem fim */
+  end: text("end_month"),
+});
+
+const recurrenceRef = () => integer("recurrence_id").notNull().references(() => recurrences.id, { onDelete: "cascade" });
+
+/** Valores que valem do mês em diante. A série sempre tem a linha do mês inicial. */
+export const recurrenceChanges = sqliteTable("recurrence_changes", {
+  recurrenceId: recurrenceRef(),
+  month: text("month").notNull(),
+  name: text("name").notNull(),
+  cents: integer("cents").notNull(),
+  categoryId: categoryRef(),
+}, (t) => [primaryKey({ columns: [t.recurrenceId, t.month] })]);
+
+/** Vale só para o mês: outros valores, ou excluída (`skipped`, sem valores). */
+export const recurrenceExceptions = sqliteTable("recurrence_exceptions", {
+  recurrenceId: recurrenceRef(),
+  month: text("month").notNull(),
+  skipped: integer("skipped", { mode: "boolean" }).notNull().default(false),
+  name: text("name"),
+  cents: integer("cents"),
+  categoryId: integer("category_id").references(() => categories.id),
+}, (t) => [primaryKey({ columns: [t.recurrenceId, t.month] })]);
 
 export const cards = sqliteTable("cards", {
   id: id(),
