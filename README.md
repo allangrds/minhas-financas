@@ -79,8 +79,8 @@ Node 26, Next.js 16 (App Router), React 19, SQLite (`better-sqlite3`) com Drizzl
 Todos os comandos rodam na pasta do projeto. `make` sem argumentos lista todos os atalhos.
 
 ```bash
-git clone git@github.com:allangrds/financas-pessoais.git
-cd financas-pessoais
+git clone git@github.com:allangrds/minhas-financas.git
+cd minhas-financas
 
 make install   # instala as dependências (só na primeira vez)
 make dev       # http://localhost:3081, recarrega ao salvar; Ctrl+C para parar
@@ -155,7 +155,7 @@ Mudou `src/db/schema.ts`? Rode `make db-generate` e confira o SQL gerado em `dri
 
 ## Contribuir
 
-Contribuições são bem-vindas. Para sugerir uma ideia ou reportar um bug, [abra uma issue](https://github.com/allangrds/financas-pessoais/issues/new/choose). Para código, o fluxo é:
+Contribuições são bem-vindas. Para sugerir uma ideia ou reportar um bug, [abra uma issue](https://github.com/allangrds/minhas-financas/issues/new/choose). Para código, o fluxo é:
 
 1. Crie uma branch a partir da `main` (ou um fork).
 2. **Escreva o teste antes do código (TDD).** Vale para funcionalidade, correção e refatoração:

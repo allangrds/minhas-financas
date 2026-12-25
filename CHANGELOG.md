@@ -47,5 +47,5 @@ Primeira versão marcada, com o que o app já fazia:
 - Categorias editáveis e importação de saídas em `.json`, com opção de desfazer.
 - Login por usuário, backup automático e instalação com Docker.
 
-[0.2.0]: https://github.com/allangrds/financas-pessoais/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/allangrds/financas-pessoais/releases/tag/v0.1.0
+[0.2.0]: https://github.com/allangrds/minhas-financas/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/allangrds/minhas-financas/releases/tag/v0.1.0
