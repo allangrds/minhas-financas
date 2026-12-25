@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Icon } from "./icon";
 import { MONTH_OPTIONS } from "./months";
@@ -267,6 +268,8 @@ export function CategoryPicker({ type, categories, value, onChange, error, ref }
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
   const { pending, error: serverError, run } = useAction();
+  // no guia de primeiro acesso, sair para outra tela faria a pessoa perder o passo
+  const inGuide = usePathname() === "/guia";
   const list = categories.filter((c) => c.type === type);
   function add() {
     const parsed = categorySchema(list.map((c) => c.name)).safeParse({ name });
@@ -293,7 +296,7 @@ export function CategoryPicker({ type, categories, value, onChange, error, ref }
         <button type="button" className={btn.base} disabled={pending} onClick={add}>Cadastrar categoria</button>
       </div>
       <div className="mt-1.5"><FieldError id={`${id}-nova`}>{nameError || serverError}</FieldError></div>
-      <Link href="/categorias" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand">Gerenciar categorias</Link>
+      {!inGuide && <Link href="/categorias" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand">Gerenciar categorias</Link>}
     </fieldset>
   );
 }

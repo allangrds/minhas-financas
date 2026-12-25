@@ -24,10 +24,10 @@ export const currentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const row = getDb()
-    .select({ id: users.id, name: users.name, expiresAt: sessions.expiresAt })
+    .select({ id: users.id, name: users.name, onboarded: users.onboarded, toured: users.toured, expiresAt: sessions.expiresAt })
     .from(sessions).innerJoin(users, eq(users.id, sessions.userId))
     .where(eq(sessions.tokenHash, hash(token))).get();
-  return row && row.expiresAt > Date.now() ? { id: row.id, name: row.name } : null;
+  return row && row.expiresAt > Date.now() ? { id: row.id, name: row.name, onboarded: row.onboarded, toured: row.toured } : null;
 });
 
 export async function requireUser() {

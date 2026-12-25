@@ -28,6 +28,8 @@ App de finanças pessoais para um casal, feito para rodar em casa. Ele roda em u
 - [Backups](#backups)
 - [Importar saídas (.json)](#importar-saídas-json)
 - [Remover o app](#remover-o-app)
+- [Versões](#versões)
+- [Licença](#licença)
 
 ## Funcionalidades
 
@@ -39,6 +41,8 @@ App de finanças pessoais para um casal, feito para rodar em casa. Ele roda em u
 - **Metas de economia** com aportes e retiradas, previsão de quando a meta é atingida e data-alvo opcional. O valor guardado nunca fica negativo.
 - **Categorias** de entrada e de saída (renomear, adicionar, excluir).
 - **Importar saídas** de um arquivo `.json`, com opção de desfazer.
+- **Guia de primeiro acesso**: no primeiro login, cada pessoa configura o limite, as categorias, os cartões, a renda e as metas. Dá para pular e rever depois em **Ajuda**.
+- **Tour das telas**: depois do guia, balões destacam o que há em cada aba. Ele abre sozinho só uma vez. Também dá para rever em **Ajuda**.
 - **Dois usuários**, cada um com o seu login. O responsável por um registro é sempre o usuário logado.
 - **Backups automáticos** do banco a cada inicialização.
 - Funciona no computador e no celular (layout testado com 390 px de largura).
@@ -287,3 +291,15 @@ Depois, para desfazer os ajustes do Mac:
 2. Docker Desktop → Settings → General → desligue a abertura ao entrar, se você só usava para este app;
 3. se reservou um IP no roteador, remova a reserva;
 4. para apagar o código também, mova a pasta do projeto para a Lixeira.
+
+## Versões
+
+O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
+
+## Licença
+
+[Apache 2.0](LICENSE). Você pode clonar, usar e alterar como quiser, inclusive redistribuir. Ao redistribuir o projeto ou uma versão modificada:
+
+- mantenha o arquivo [`NOTICE`](NOTICE), que aponta este repositório e Allan Ramos como o projeto e o autor originais;
+- inclua a licença;
+- indique nos arquivos alterados que você os modificou.

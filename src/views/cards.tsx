@@ -31,7 +31,7 @@ export function Cards({ data }: { data: AppData }) {
     <>
       <section className={panelCls} aria-labelledby="cartoes-titulo">
         <PanelHead id="cartoes-titulo" title="Cartões" sub={`Toque num cartão para ver a fatura de ${longMonth(month).toLowerCase()}.`}>
-          <button type="button" className={btn.base} onClick={() => setSheet({ kind: "card", card: null })}><Icon name="plus" />Novo cartão</button>
+          <button type="button" data-tour="novo-cartao" className={btn.base} onClick={() => setSheet({ kind: "card", card: null })}><Icon name="plus" />Novo cartão</button>
         </PanelHead>
         {!data.cards.length && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong/60 px-4 py-8 text-center text-muted">
@@ -67,7 +67,7 @@ export function Cards({ data }: { data: AppData }) {
   );
 }
 
-function CardForm({ cards, card, onSaved }: { cards: Card[]; card: Card | null; onSaved: (id: number) => void }) {
+export function CardForm({ cards, card, onSaved }: { cards: Card[]; card: Card | null; onSaved: (id: number) => void }) {
   const { month, notify } = useView();
   const form = useZodForm(cardSchema(cards, card?.id), { name: card?.name ?? "", closeDay: String(card?.closeDay ?? ""), dueDay: String(card?.dueDay ?? ""), initial: "" });
   const { control, handleSubmit, formState: { isSubmitting } } = form;
@@ -107,7 +107,7 @@ function CardDetail({ data, card, onEdit, onBuy, onEditPurchase }: { data: AppDa
 
   return (
     <>
-      <section className={panelCls} aria-labelledby="fatura-titulo">
+      <section data-tour="fatura" className={panelCls} aria-labelledby="fatura-titulo">
         <PanelHead id="fatura-titulo" title={card.name} sub={`Fecha dia ${card.closeDay} e vence dia ${card.dueDay}. Compra feita a partir do dia ${card.closeDay} vai para a fatura seguinte.`}>
           <div className="flex gap-1">
             <button type="button" className={btn.ghost} onClick={onEdit}><Icon name="edit" />Editar</button>

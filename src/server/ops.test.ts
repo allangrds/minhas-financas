@@ -18,6 +18,24 @@ beforeEach(() => {
 });
 
 describe("operações", () => {
+  it("terminar o tour marca só a pessoa, pode repetir e recusa quem não existe", () => {
+    db.insert(users).values({ username: "b", name: "Bia", passwordHash: "x" }).run();
+    const seen = () => db.select().from(users).orderBy(users.id).all().map((u) => u.toured);
+    expect(seen()).toEqual([false, false]);
+    ops.finishTour(db, me);
+    ops.finishTour(db, me);
+    expect(seen()).toEqual([true, false]);
+    expect(() => ops.finishTour(db, 999)).toThrow("Pessoa não encontrada");
+  });
+  it("concluir o guia marca só a pessoa, pode repetir e recusa quem não existe", () => {
+    const other = db.insert(users).values({ username: "b", name: "Bia", passwordHash: "x" }).returning().get().id;
+    const done = () => db.select().from(users).orderBy(users.id).all().map((u) => u.onboarded);
+    expect(done()).toEqual([false, false]);
+    ops.finishOnboarding(db, me);
+    ops.finishOnboarding(db, me);
+    expect(done()).toEqual([true, false]);
+    expect(() => ops.finishOnboarding(db, other + 100)).toThrow("Pessoa não encontrada");
+  });
   it("começa vazio, com categorias e limite", () => {
     expect(load()).toMatchObject({ entries: [], cards: [], goals: [], limitPct: 70, limitChanges: [] });
     expect(load().categories).toHaveLength(8);

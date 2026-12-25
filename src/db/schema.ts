@@ -9,6 +9,10 @@ export const users = sqliteTable("users", {
   username: text("username").notNull().unique(),
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
+  /** já passou pelo guia de primeiro acesso (concluiu ou pulou) */
+  onboarded: integer("onboarded", { mode: "boolean" }).notNull().default(false),
+  /** o tour das telas já apareceu para a pessoa */
+  toured: integer("toured", { mode: "boolean" }).notNull().default(false),
 });
 
 export const sessions = sqliteTable("sessions", {

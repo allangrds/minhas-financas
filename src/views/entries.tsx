@@ -45,8 +45,8 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
           <span className={cx(numCls, "text-[32px] leading-tight max-md:text-[28px]")}>{money(sumOf(list))}</span>
         </PanelHead>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={cx(btn.primary, "max-md:hidden")} onClick={openNew}><Icon name="plus" />{newLabel}</button>
-          {type === "out" && <button type="button" className={btn.base} onClick={() => setSheet({ kind: "import" })}><Icon name="upload" />Importar arquivo</button>}
+          <button type="button" data-tour={type === "in" ? "nova-entrada" : "nova-saida"} className={cx(btn.primary, "max-md:hidden")} onClick={openNew}><Icon name="plus" />{newLabel}</button>
+          {type === "out" && <button type="button" data-tour="importar" className={btn.base} onClick={() => setSheet({ kind: "import" })}><Icon name="upload" />Importar arquivo</button>}
           {type === "out" && <button type="button" className={btn.base} onClick={() => setSheet({ kind: "categories" })}><Icon name="tag" />Categorias essenciais</button>}
         </div>
         {options.length > 1 && (
@@ -78,7 +78,7 @@ export function Entries({ data, type }: { data: AppData; type: Kind }) {
       {type === "in" && <RecentIncome data={data} />}
 
       {/* no celular, a ação principal fica sobre a barra de abas */}
-      <button type="button" onClick={openNew}
+      <button type="button" data-tour={type === "in" ? "nova-entrada" : "nova-saida"} onClick={openNew}
         className={cx(btn.primary, "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-20 min-h-13 rounded-full px-5 shadow-[0_12px_28px_-10px_var(--color-brand)] md:hidden")}>
         <Icon name="plus" />{newLabel}
       </button>
@@ -173,7 +173,7 @@ function EssentialPicker({ data }: { data: AppData }) {
 }
 
 /** Nova entrada ou saída; com `entry`, edita o lançamento (sem repetir). */
-function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; entry?: Entry; onDone: () => void }) {
+export function EntryForm({ data, type, entry, onDone }: { data: AppData; type: Kind; entry?: Entry; onDone: () => void }) {
   const { month, setMonth, notify } = useView();
   const categories = data.categories.filter((c) => c.type === type);
   const form = useZodForm(entrySchema, entry

@@ -30,6 +30,25 @@ Um comportamento deve ser coberto na camada mais baixa que o exprima. Não repit
 - Regra de negócio fica em `src/domain/` (funções puras) ou `src/server/ops.ts` (banco em memória), para ser testável. Tela não faz conta.
 - Se algo não der para testar automaticamente (ex.: só visual), diga isso ao entregar e como foi conferido (computador e celular, 390px).
 
+## Regra: toda mudança de tela confere os guias
+
+Ao criar, alterar, mover ou remover uma tela, um botão, um campo ou uma regra que o usuário vê, verifique se afeta:
+
+- o **tour das telas**, que destaca partes da interface (`src/domain/tour.ts`, `src/components/tour.tsx` e os atributos `data-tour`);
+- o **guia de configuração** do primeiro acesso (`src/domain/wizard.ts`, `src/views/wizard.tsx`), que reaproveita os formulários das telas.
+
+Diga na entrega (e no pull request) o que mudou neles, ou por que não precisou. Tela nova: decida se ganha um balão no tour e um passo no guia.
+
+| Passo do guia | Tela |
+|---|---|
+| limite | Visão geral |
+| categorias | Categorias |
+| cartões | Cartões |
+| renda | Entradas |
+| meta | Metas |
+
+O teste `src/domain/tour.test.ts` falha se um alvo do tour sumir do código, mas não percebe um texto que ficou desatualizado.
+
 ## Mensagens de commit
 
 Seguem o [Conventional Commits](https://www.conventionalcommits.org/pt-br/) e são conferidas pelo commitlint no CI, em todo pull request.

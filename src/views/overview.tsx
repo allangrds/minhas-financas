@@ -88,7 +88,7 @@ function MonthHero({ items, limit, now }: { items: Item[]; limit: ReturnType<typ
     [s.over ? `Passei do limite de ${limit.pct}% em` : `Folga até o limite de ${limit.pct}%`, s.over || s.cap - s.out, s.over > 0],
   ];
   return (
-    <section aria-label={`Resumo de ${lower(month)}`} className={cx(panelCls, "gap-5 p-7 max-md:p-5")}>
+    <section data-tour="resumo" aria-label={`Resumo de ${lower(month)}`} className={cx(panelCls, "gap-5 p-7 max-md:p-5")}>
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
         <div>
           <div className="font-semibold text-muted">{label} {lower(month)}</div>

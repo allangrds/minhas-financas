@@ -27,7 +27,7 @@ export function Goals({ data }: { data: AppData }) {
     <>
       <section className={panelCls} aria-labelledby="metas-titulo">
         <PanelHead id="metas-titulo" title="Metas" sub="Toque numa meta para ver a previsão, registrar aportes e o histórico.">
-          <button type="button" className={btn.primary} onClick={() => setCreating(true)}><Icon name="plus" />Nova meta</button>
+          <button type="button" data-tour="nova-meta" className={btn.primary} onClick={() => setCreating(true)}><Icon name="plus" />Nova meta</button>
         </PanelHead>
         {!data.goals.length && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-strong/60 px-4 py-8 text-center text-muted">
@@ -57,7 +57,7 @@ export function Goals({ data }: { data: AppData }) {
 }
 
 /** Nova meta ou, com `goal`, edição dela. A data que a meta já tinha pode ficar, mesmo vencida. */
-function GoalForm({ now, goal, onDone }: { now: number; goal?: Goal; onDone: (id: number) => void }) {
+export function GoalForm({ now, goal, onDone }: { now: number; goal?: Goal; onDone: (id: number) => void }) {
   const { notify } = useView();
   const currentDue = goal?.due == null ? null : monthIso(goal.due);
   const form = useZodForm(goalSchema(now, currentDue), goal

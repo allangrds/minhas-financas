@@ -27,6 +27,34 @@ beforeEach(() => {
   state.me = newUser("eu");
 });
 
+describe("guia de primeiro acesso", () => {
+  const done = () => Object.fromEntries(db.select().from(users).all().map((u) => [u.username, u.onboarded]));
+
+  it("conclui só para quem está logado", async () => {
+    await actions.finishOnboarding();
+    expect(done()).toEqual({ eu: true, outra: false });
+  });
+  it("sem sessão é recusado", async () => {
+    state.me = 0;
+    await expect(actions.finishOnboarding()).rejects.toThrow("sem sessão");
+    expect(done()).toEqual({ eu: false, outra: false });
+  });
+});
+
+describe("tour das telas", () => {
+  const seen = () => Object.fromEntries(db.select().from(users).all().map((u) => [u.username, u.toured]));
+
+  it("marca só quem está logado", async () => {
+    await actions.finishTour();
+    expect(seen()).toEqual({ eu: true, outra: false });
+  });
+  it("sem sessão é recusado", async () => {
+    state.me = 0;
+    await expect(actions.finishTour()).rejects.toThrow("sem sessão");
+    expect(seen()).toEqual({ eu: false, outra: false });
+  });
+});
+
 describe("o responsável é quem está logado", () => {
   // simula um envio adulterado, com o usuário de outra pessoa
   const spoof = <T,>(input: T) => ({ ...input, userId: other }) as T;

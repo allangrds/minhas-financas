@@ -32,6 +32,8 @@ type Args<F> = F extends (db: Db, a: infer A, ...rest: never[]) => unknown ? A :
 // quem registra é o responsável: o usuário vem da sessão, nunca da tela
 type NoUser<F> = Omit<Args<F>, "userId">;
 
+export const finishOnboarding = async () => run((db, userId) => ops.finishOnboarding(db, userId));
+export const finishTour = async () => run((db, userId) => ops.finishTour(db, userId));
 export const addEntry = async (i: NoUser<typeof ops.addEntry>) => run((db, userId) => ops.addEntry(db, { ...i, userId }));
 export const deleteEntry = async (id: number) => run((db) => ops.deleteEntry(db, id));
 // o terceiro argumento das edições (o segundo é o id)

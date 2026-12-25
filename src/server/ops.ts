@@ -35,6 +35,16 @@ const categoryOk = (db: Db, id: number, type: Kind, message = "Escolha uma categ
   return id;
 };
 
+/** A pessoa concluiu ou pulou o guia de primeiro acesso. */
+export function finishOnboarding(db: Db, userId: number) {
+  db.update(t.users).set({ onboarded: true }).where(eq(t.users.id, userOk(db, userId))).run();
+}
+
+/** O tour das telas já apareceu para a pessoa: não abre sozinho de novo. */
+export function finishTour(db: Db, userId: number) {
+  db.update(t.users).set({ toured: true }).where(eq(t.users.id, userOk(db, userId))).run();
+}
+
 export function loadData(db: Db, me: number, today: string): AppData {
   return {
     today, me,

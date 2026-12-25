@@ -30,7 +30,7 @@ export function Categories({ data }: { data: AppData }) {
       {kind === "out" && (
         <p className="flex items-center gap-2 text-sm text-muted"><Icon name="tag" className="size-[18px] flex-none" />As essenciais entram na conta de gastos essenciais da visão geral.</p>
       )}
-      <ul className="-my-2">
+      <ul data-tour="essenciais" className="-my-2">
         {list.map((c) => (
           <Row key={c.id} category={c} uses={usage.get(c.id) ?? 0} names={list.map((x) => x.name)} last={list.length === 1} />
         ))}
